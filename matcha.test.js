@@ -106,13 +106,19 @@ test('Daily Caffeine & L-Theanine: 4g matcha = 128mg caffeine, 80mg L-Theanine (
   assert.equal(over.status, 'over');
 });
 
-test('Brand Sub-Model Catalog: 5 Japanese matcha houses with 30 verified models loaded', () => {
+test('Brand Sub-Model Catalog: 9 Japanese & artisan matcha houses with 52 verified models loaded', () => {
   const cat = E.MATCHA_BRAND_CATALOG;
-  assert.equal(Object.keys(cat).length, 5);
+  assert.equal(Object.keys(cat).length, 9);
+  const all = E.searchMatchaCatalog({});
+  assert.equal(all.length, 52);
   assert.ok(cat['Marukyu Koyamaen'].models.some(m => m.name === 'Wako'));
   assert.ok(cat['Yamamasa Koyamaen'].models.some(m => m.name === 'Samidori'));
   assert.ok(cat['Ippodo Tea'].models.some(m => m.name === 'Sayaka'));
   assert.ok(cat['Hoshino Seichaen'].models.some(m => m.name === 'Hoshi no Tsuyu'));
+  assert.ok(cat['Horii Shichimeien'].models.some(m => m.name === 'Narino'));
+  assert.ok(cat['Nakamura Tokichi'].models.some(m => m.name === 'Fuji no Shiro'));
+  const nutty = E.searchMatchaCatalog({ flavor: 'nutty' });
+  assert.ok(nutty.length >= 6);
 });
 
 test('BBF & Freshness Rules: Freezer extends 1 year; Opened in fridge = fresh <=30d, drink_soon 31-60d, past_peak >60d', () => {
@@ -197,6 +203,31 @@ test('Stock Runway by Cups/Day: 177.5 cups = 5.9 mo (1/day), 3.9 mo (1.5/day), 3
   assert.equal(E.calcStockRunwayMonths(177.5, 1.5).months, 3.9);
   assert.equal(E.calcStockRunwayMonths(177.5, 2).months, 3.0);
   assert.equal(E.calcStockRunwayMonths(177.5, 0).months, 23.7); // clamped to 0.25, zero NaN
+});
+
+test('Brew Ratio Calculator: S/M/L + Strength + Oat/Coconut/Usucha scales grams and liquid cleanly', () => {
+  const mLatte = E.calcBrewRatio({ size: 'M', strength: 'standard', base: 'milk' });
+  assert.equal(mLatte.grams, 4);
+  assert.equal(mLatte.baseMl, 135);
+  const lRichOat = E.calcBrewRatio({ size: 'L', strength: 'rich', base: 'oat' });
+  assert.ok(lRichOat.grams > mLatte.grams);
+  assert.ok(lRichOat.baseMl > mLatte.baseMl);
+  const sUsucha = E.calcBrewRatio({ size: 'S', strength: 'standard', base: 'usucha' });
+  assert.equal(sUsucha.baseMl, 0);
+  assert.equal(sUsucha.drinkType, 'pure');
+});
+
+test('Restock Lot: updates grams, weighted avg cost & records purchaseHistory', () => {
+  const tin = { name: 'Aoarashi', tier: 'Daily Driver', grams: 10, initialGrams: 40, paidThb: 400, status: 'opened', channel: 'Shopee' };
+  const res = E.applyRestockLot(tin, { addGrams: 40, addPaidThb: 320, channel: 'Shopee', date: '2026-12-13' });
+  assert.equal(res.updatedItem.grams, 50);
+  assert.equal(res.updatedItem.initialGrams, 80);
+  assert.equal(res.updatedItem.paidThb, 720);
+  assert.equal(res.prevPerGram, 10);
+  assert.equal(res.lotPerGram, 8);
+  assert.equal(res.newPerGram, 9);
+  assert.equal(res.diffPerGram, -2);
+  assert.equal(res.updatedItem.purchaseHistory.length, 2);
 });
 
 console.log(`\n📊 Summary: ${passed} passed, 0 failed\n`);

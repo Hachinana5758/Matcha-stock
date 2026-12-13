@@ -289,59 +289,246 @@
     'Marukyu Koyamaen': {
       origin: 'Uji',
       models: [
-        { name: 'Wakatake', tier: 'Daily Driver', grams: 100, profile: 'เข้มข้น คุ้มสุด เหมาะชงลาเต้ประจำวัน & ทำขนม' },
-        { name: 'Aoarashi', tier: 'Daily Driver', grams: 40, profile: 'สดชื่น ดื่มง่าย รุ่นฮิตสำหรับลาเต้ & Usucha' },
-        { name: 'Isuzu', tier: 'Mid-Premium', grams: 40, profile: 'นุ่มนวล โปร่ง ชงใสหรือลาเต้เบาสบาย' },
-        { name: 'Chigi no Shiro', tier: 'Mid-Premium', grams: 40, profile: 'หอมละมุน ขมน้อยกว่า Aoarashi/Isuzu ฟองเนียน' },
-        { name: 'Yugen', tier: 'Mid-Premium', grams: 40, profile: 'สมดุล อูมามิโปร่ง หอมใบชาชัด' },
-        { name: 'Wako', tier: 'Tasting / Special', grams: 40, profile: 'นุ่มนวล หวานปลายลิ้น มีโน้ตโกโก้เบาๆ' },
-        { name: 'Kinrin', tier: 'Tasting / Special', grams: 20, profile: 'ครีมมี่ เข้มข้น Earthy ชงได้ทั้ง Usucha & Koicha' },
-        { name: 'Unkaku', tier: 'Tasting / Special', grams: 40, profile: 'เนียนนุ่ม อูมามิลึก เกรดพิธีการสำหรับ Koicha & Usucha' }
+        { name: 'Wakatake', tier: 'Daily Driver', grams: 100, flavorTags: ['bold', 'latte'], profile: 'เข้มข้น คุ้มสุด เหมาะชงลาเต้ประจำวัน & ทำขนม' },
+        { name: 'Aoarashi', tier: 'Daily Driver', grams: 40, flavorTags: ['refreshing', 'latte'], profile: 'สดชื่น ดื่มง่าย รุ่นฮิตสำหรับลาเต้ & Usucha' },
+        { name: 'Isuzu', tier: 'Mid-Premium', grams: 40, flavorTags: ['creamy', 'sweet'], profile: 'นุ่มนวล โปร่ง ชงใสหรือลาเต้เบาสบาย' },
+        { name: 'Chigi no Shiro', tier: 'Mid-Premium', grams: 40, flavorTags: ['creamy', 'sweet'], profile: 'หอมละมุน ขมน้อยกว่า Aoarashi/Isuzu ฟองเนียน' },
+        { name: 'Yugen', tier: 'Mid-Premium', grams: 40, flavorTags: ['umami', 'refreshing'], profile: 'สมดุล อูมามิโปร่ง หอมใบชาชัด' },
+        { name: 'Wako', tier: 'Tasting / Special', grams: 40, flavorTags: ['sweet', 'creamy'], profile: 'นุ่มนวล หวานปลายลิ้น มีโน้ตโกโก้เบาๆ' },
+        { name: 'Kinrin', tier: 'Tasting / Special', grams: 20, flavorTags: ['creamy', 'umami'], profile: 'ครีมมี่ เข้มข้น Earthy ชงได้ทั้ง Usucha & Koicha' },
+        { name: 'Unkaku', tier: 'Tasting / Special', grams: 40, flavorTags: ['umami', 'sweet'], profile: 'เนียนนุ่ม อูมามิลึก เกรดพิธีการสำหรับ Koicha & Usucha' }
       ]
     },
     'Yamamasa Koyamaen': {
       origin: 'Uji',
       models: [
-        { name: 'Matsukaze', tier: 'Daily Driver', grams: 30, profile: 'สะอาด สมดุล บอดี้ชัด สู้รสนมในลาเต้เย็นได้ดี' },
-        { name: 'Samidori', tier: 'Daily Driver', grams: 30, profile: 'สดชื่น ครีมมี่ หวานปลาย ดื่มง่ายทั้งน้ำและนม' },
-        { name: 'Yomo no Kaori', tier: 'Mid-Premium', grams: 30, profile: 'กลิ่นหอมฟุ้ง หวานละมุน อูมามินุ่ม เด่นมากเมื่อชงใส' },
-        { name: 'Ogurayama', tier: 'Mid-Premium', grams: 30, profile: 'เข้มข้น ละเมียดละไม ชงใส Usucha ระดับพรีเมียม' },
-        { name: 'Shikibu no Mukashi', tier: 'Tasting / Special', grams: 30, profile: 'ลึกซึ้ง สง่างาม เกรดพิธีการสำหรับสายจริงจัง' },
-        { name: 'Senjin no Mukashi', tier: 'Tasting / Special', grams: 30, profile: 'ซับซ้อน นุ่มลึก สำหรับโอกาสพิเศษ' },
-        { name: 'Tennouzan', tier: 'Tasting / Special', grams: 30, profile: 'เกรดพิธีการชั้นสูงของ Yamamasa' }
+        { name: 'Matsukaze', tier: 'Daily Driver', grams: 30, flavorTags: ['bold', 'latte'], profile: 'สะอาด สมดุล บอดี้ชัด สู้รสนมในลาเต้เย็นได้ดี' },
+        { name: 'Samidori', tier: 'Daily Driver', grams: 30, flavorTags: ['creamy', 'sweet'], profile: 'สดชื่น ครีมมี่ หวานปลาย ดื่มง่ายทั้งน้ำและนม' },
+        { name: 'Yomo no Kaori', tier: 'Mid-Premium', grams: 30, flavorTags: ['umami', 'sweet'], profile: 'กลิ่นหอมฟุ้ง หวานละมุน อูมามินุ่ม เด่นมากเมื่อชงใส' },
+        { name: 'Ogurayama', tier: 'Mid-Premium', grams: 30, flavorTags: ['umami', 'bold'], profile: 'เข้มข้น ละเมียดละไม ชงใส Usucha ระดับพรีเมียม' },
+        { name: 'Shikibu no Mukashi', tier: 'Tasting / Special', grams: 30, flavorTags: ['umami', 'creamy'], profile: 'ลึกซึ้ง สง่างาม เกรดพิธีการสำหรับสายจริงจัง' },
+        { name: 'Senjin no Mukashi', tier: 'Tasting / Special', grams: 30, flavorTags: ['umami', 'sweet'], profile: 'ซับซ้อน นุ่มลึก สำหรับโอกาสพิเศษ' },
+        { name: 'Tennouzan', tier: 'Tasting / Special', grams: 30, flavorTags: ['umami', 'sweet'], profile: 'เกรดพิธีการชั้นสูงของ Yamamasa' }
       ]
     },
     'Ippodo Tea': {
       origin: 'Uji',
       models: [
-        { name: 'Wakaki', tier: 'Daily Driver', grams: 20, profile: 'เบา สดชื่น ติดขมสะอาด ตัดความมันของนมได้ดี' },
-        { name: 'Hatsu', tier: 'Daily Driver', grams: 20, profile: 'ดื่มง่าย สบายๆ ประจำวัน' },
-        { name: 'Ikuyo', tier: 'Daily Driver', grams: 30, profile: 'สมดุล หอมอูมามิ รุ่นแนะนำอันดับหนึ่งสำหรับลาเต้' },
-        { name: 'Sayaka', tier: 'Mid-Premium', grams: 40, profile: 'นุ่ม เข้ม อูมามิหวาน ขมน้อยมาก เหมาะทั้งชงใสและลาเต้' },
-        { name: 'Shoin', tier: 'Tasting / Special', grams: 20, profile: 'นุ่มละเมียด กลิ่นหอมลึก อาฟเตอร์เทสต์สะอาด' },
-        { name: 'Ummon', tier: 'Tasting / Special', grams: 20, profile: 'อูมามิเข้มข้นที่สุดของ Ippodo นุ่มลึกยาวนาน' }
+        { name: 'Wakaki', tier: 'Daily Driver', grams: 20, flavorTags: ['refreshing', 'latte'], profile: 'เบา สดชื่น ติดขมสะอาด ตัดความมันของนมได้ดี' },
+        { name: 'Hatsu', tier: 'Daily Driver', grams: 20, flavorTags: ['refreshing', 'latte'], profile: 'ดื่มง่าย สบายๆ ประจำวัน' },
+        { name: 'Ikuyo', tier: 'Daily Driver', grams: 30, flavorTags: ['umami', 'latte'], profile: 'สมดุล หอมอูมามิ รุ่นแนะนำอันดับหนึ่งสำหรับลาเต้' },
+        { name: 'Sayaka', tier: 'Mid-Premium', grams: 40, flavorTags: ['umami', 'sweet', 'creamy'], profile: 'นุ่ม เข้ม อูมามิหวาน ขมน้อยมาก เหมาะทั้งชงใสและลาเต้' },
+        { name: 'Shoin', tier: 'Tasting / Special', grams: 20, flavorTags: ['umami', 'sweet'], profile: 'นุ่มละเมียด กลิ่นหอมลึก อาฟเตอร์เทสต์สะอาด' },
+        { name: 'Ummon', tier: 'Tasting / Special', grams: 20, flavorTags: ['umami', 'creamy'], profile: 'อูมามิเข้มข้นที่สุดของ Ippodo นุ่มลึกยาวนาน' }
       ]
     },
     'Hoshino Seichaen': {
       origin: 'Yame',
       models: [
-        { name: 'Yame no Hana', tier: 'Daily Driver', grams: 40, profile: 'หอมนัตตี้สไตล์ Yame ชงลาเต้หรือ Usucha ง่าย' },
-        { name: 'Yame no Tsuyu', tier: 'Mid-Premium', grams: 40, profile: 'หวานมันโทนถั่ว อูมามินุ่มละมุน' },
-        { name: 'Hoshi no Tsuyu', tier: 'Mid-Premium', grams: 40, profile: 'หอมลึก อูมามิชัด เอกลักษณ์ Yame แท้' },
-        { name: 'Ike no Shiro', tier: 'Tasting / Special', grams: 40, profile: 'หอมละมุน เข้มข้น ซับซ้อน' },
-        { name: 'Seiju', tier: 'Tasting / Special', grams: 20, profile: 'เกรดพิธีการระดับสูงของ Hoshino' }
+        { name: 'Yame no Hana', tier: 'Daily Driver', grams: 40, flavorTags: ['nutty', 'latte'], profile: 'หอมนัตตี้สไตล์ Yame ชงลาเต้หรือ Usucha ง่าย' },
+        { name: 'Yame no Tsuyu', tier: 'Mid-Premium', grams: 40, flavorTags: ['nutty', 'sweet'], profile: 'หวานมันโทนถั่ว อูมามินุ่มละมุน' },
+        { name: 'Hoshi no Tsuyu', tier: 'Mid-Premium', grams: 40, flavorTags: ['nutty', 'umami'], profile: 'หอมลึก อูมามิชัด เอกลักษณ์ Yame แท้' },
+        { name: 'Ike no Shiro', tier: 'Tasting / Special', grams: 40, flavorTags: ['nutty', 'creamy'], profile: 'หอมละมุน เข้มข้น ซับซ้อน' },
+        { name: 'Seiju', tier: 'Tasting / Special', grams: 20, flavorTags: ['umami', 'nutty'], profile: 'เกรดพิธีการระดับสูงของ Hoshino' }
       ]
     },
     'Kanbayashi Shunsho': {
       origin: 'Uji',
       models: [
-        { name: 'Ayano', tier: 'Mid-Premium', grams: 40, profile: 'หอมนุ่ม กลมกล่อม ดื่มง่าย' },
-        { name: 'Hatsumukashi', tier: 'Mid-Premium', grams: 40, profile: 'สมดุล ชงใส Usucha สะอาด' },
-        { name: 'Biwa no Shiro', tier: 'Tasting / Special', grams: 40, profile: 'อูมามิหวาน นุ่มลึก' },
-        { name: 'Zuiho', tier: 'Tasting / Special', grams: 40, profile: 'เกรดพิธีการชั้นสูง' }
+        { name: 'Ayano', tier: 'Mid-Premium', grams: 40, flavorTags: ['sweet', 'creamy'], profile: 'หอมนุ่ม กลมกล่อม ดื่มง่าย' },
+        { name: 'Hatsumukashi', tier: 'Mid-Premium', grams: 40, flavorTags: ['umami', 'refreshing'], profile: 'สมดุล ชงใส Usucha สะอาด' },
+        { name: 'Biwa no Shiro', tier: 'Tasting / Special', grams: 40, flavorTags: ['umami', 'sweet'], profile: 'อูมามิหวาน นุ่มลึก' },
+        { name: 'Zuiho', tier: 'Tasting / Special', grams: 40, flavorTags: ['umami', 'creamy'], profile: 'เกรดพิธีการชั้นสูง' }
+      ]
+    },
+    'Horii Shichimeien': {
+      origin: 'Uji',
+      models: [
+        { name: 'Uji Mukashi', tier: 'Daily Driver', grams: 30, flavorTags: ['bold', 'latte'], profile: 'หอมสดชื่น บอดี้แน่น คุ้มค่ามากสำหรับลาเต้และ Usucha' },
+        { name: 'Agata no Shiro', tier: 'Mid-Premium', grams: 30, flavorTags: ['sweet', 'creamy'], profile: 'หวานละมุน กลิ่นดอกไม้อ่อนๆ ขมน้อยมาก ตีโฟมขึ้นเนียน' },
+        { name: 'Todou Mukashi', tier: 'Mid-Premium', grams: 30, flavorTags: ['umami', 'nutty'], profile: 'โทนถั่วคั่วอ่อนผสมอูมามิ นุ่มนวลชงได้ทั้งใสและนม' },
+        { name: 'Okunoyama', tier: 'Tasting / Special', grams: 30, flavorTags: ['umami', 'sweet'], profile: 'สายพันธุ์จากไร่เก่าแก่ Okunoyama อูมามิชัด หวานปลายยาว' },
+        { name: 'Narino', tier: 'Tasting / Special', grams: 20, flavorTags: ['umami', 'creamy'], profile: 'Single Cultivar หายากของ Horii ครีมมี่หอมละมุนระดับแชมป์' },
+        { name: 'Chouan', tier: 'Tasting / Special', grams: 30, flavorTags: ['umami', 'sweet'], profile: 'เกรดพิธีการสูงสุด เนียนข้น หวานอูมามิลึก' }
+      ]
+    },
+    'Nakamura Tokichi': {
+      origin: 'Uji',
+      models: [
+        { name: 'Fuji no Shiro', tier: 'Daily Driver', grams: 30, flavorTags: ['refreshing', 'latte'], profile: 'รุ่นเริ่มต้นยอดนิยมของร้านดัง Uji สดชื่น ดื่มง่ายทุกวัน' },
+        { name: 'Hatsu Mukashi', tier: 'Mid-Premium', grams: 30, flavorTags: ['sweet', 'creamy'], profile: 'บาลานซ์ดีมาก นุ่มละมุน มีกลิ่นหอมเขียวสดใส' },
+        { name: 'Seikan no Shiro', tier: 'Mid-Premium', grams: 30, flavorTags: ['umami', 'sweet'], profile: 'กลิ่นหอมโปร่ง หวานสะอาด ปลายลิ้นนุ่ม เหมาะชงใส' },
+        { name: 'Sho no Mukashi', tier: 'Tasting / Special', grams: 30, flavorTags: ['umami', 'creamy'], profile: 'ครีมมี่นุ่มลึก อูมามิเข้มข้น เกรดพิธีการ' },
+        { name: 'Sennin no Mukashi', tier: 'Tasting / Special', grams: 30, flavorTags: ['umami', 'sweet'], profile: 'รสสัมผัสซับซ้อน หอมสง่า ชง Koicha ได้ยอดเยี่ยม' },
+        { name: 'Uji no Hikari', tier: 'Tasting / Special', grams: 30, flavorTags: ['umami', 'creamy'], profile: 'ซิกเนเจอร์ระดับท็อปของ Nakamura Tokichi นุ่มละลายในปาก' }
+      ]
+    },
+    'Tsujiri / Tsujirihei': {
+      origin: 'Uji',
+      models: [
+        { name: 'Satsuki', tier: 'Daily Driver', grams: 30, flavorTags: ['bold', 'latte'], profile: 'เข้มชัด สู้รสนมวัวและนมโอ๊ตได้ดีมาก' },
+        { name: 'Uji Hikari', tier: 'Mid-Premium', grams: 30, flavorTags: ['sweet', 'refreshing'], profile: 'หอมสดชื่น หวานปลายลิ้น ชงเย็นหรือลาเต้ลงตัว' },
+        { name: 'Tsuji no Shiro', tier: 'Mid-Premium', grams: 30, flavorTags: ['creamy', 'umami'], profile: 'เนื้อชาเนียน โฟมละเอียด อูมามินุ่ม' },
+        { name: 'Meicho', tier: 'Tasting / Special', grams: 30, flavorTags: ['umami', 'sweet'], profile: 'หอมลึก สะอาด หวานธรรมชาติสูง' },
+        { name: 'Kyonohana', tier: 'Tasting / Special', grams: 30, flavorTags: ['umami', 'creamy'], profile: 'เกรดพิธีการพรีเมียม กลมกล่อมละมุน' }
+      ]
+    },
+    'Yame & Artisan Picks': {
+      origin: 'Yame',
+      models: [
+        { name: 'Fukuo Y8 Shinju Yame', tier: 'Mid-Premium', grams: 60, flavorTags: ['nutty', 'creamy'], profile: 'หอมถั่วมันสไตล์ Yame บอดี้แน่น คุ้มมากสำหรับสายลาเต้' },
+        { name: 'Renana Yame Ceremonial', tier: 'Daily Driver', grams: 80, flavorTags: ['nutty', 'latte'], profile: 'โทนถั่วคั่วชัดเจน ชงนมหรือมะพร้าวอร่อยดื่มง่ายทุกวัน' },
+        { name: 'KCI Kiwami Yame', tier: 'Daily Driver', grams: 160, flavorTags: ['nutty', 'bold', 'latte'], profile: 'บอดี้เข้ม นัตตี้ชัด ซองใหญ่คุ้มค่าที่สุดสายชงทุกวัน' },
+        { name: 'Peace First Flush Purist', tier: 'Tasting / Special', grams: 30, flavorTags: ['umami', 'sweet'], profile: 'เก็บเกี่ยวแรก หอมสดใส อูมามิสะอาด ชง Usucha โดดเด่น' },
+        { name: 'Kagoshima Okumidori', tier: 'Mid-Premium', grams: 40, flavorTags: ['sweet', 'refreshing'], profile: 'Single Cultivar สีเขียวมรกตสด หวานนุ่ม ขมน้อยมาก' }
       ]
     }
   };
+
+  function searchMatchaCatalog(filters = {}) {
+    const q = String(filters.query || '').trim().toLowerCase();
+    const brandF = filters.brand || 'ALL';
+    const originF = filters.origin || 'ALL';
+    const tierF = filters.tier || 'ALL';
+    const flavorF = filters.flavor || 'ALL';
+    const results = [];
+    Object.entries(MATCHA_BRAND_CATALOG).forEach(([brand, info]) => {
+      if (brandF !== 'ALL' && brand !== brandF) return;
+      if (originF !== 'ALL' && info.origin !== originF) return;
+      (info.models || []).forEach((mod) => {
+        if (tierF !== 'ALL' && mod.tier !== tierF) return;
+        const tags = Array.isArray(mod.flavorTags) ? mod.flavorTags : [];
+        if (flavorF !== 'ALL' && !tags.includes(flavorF)) return;
+        if (q && !`${brand} ${mod.name} ${info.origin} ${mod.tier} ${mod.profile} ${tags.join(' ')}`.toLowerCase().includes(q)) {
+          return;
+        }
+        results.push({
+          brand,
+          origin: info.origin,
+          ...mod,
+          flavorTags: tags
+        });
+      });
+    });
+    return results;
+  }
+
+  function calcBrewRatio(input = {}) {
+    const size = ['S', 'M', 'L'].includes(input.size) ? input.size : 'M';
+    const strength = ['light', 'standard', 'rich'].includes(input.strength) ? input.strength : 'standard';
+    const base = ['milk', 'oat', 'coconut', 'usucha', 'yuzu'].includes(input.base) ? input.base : 'milk';
+
+    const sizeMult = size === 'S' ? 0.78 : (size === 'L' ? 1.28 : 1);
+    const strMult = strength === 'light' ? 0.78 : (strength === 'rich' ? 1.25 : 1);
+
+    if (base === 'usucha') {
+      const grams = Number(Math.max(1.5, Math.round(2 * sizeMult * strMult * 2) / 2).toFixed(1));
+      const whiskWaterMl = Math.round(70 * sizeMult);
+      return {
+        size, strength, base,
+        drinkName: `Usucha (${size} • ${strength})`,
+        drinkType: 'pure',
+        grams,
+        whiskWaterMl,
+        baseMl: 0,
+        iceGrams: 0,
+        temp: '80°C',
+        whiskSec: 25,
+        caffeineMg: Math.round(grams * 32),
+        theanineMg: Math.round(grams * 20),
+        tip: 'ร่อนผงก่อนตีเสมอ ใช้น้ำ 80°C เพื่อดึงความหวานอูมามิโดยไม่ขม'
+      };
+    }
+
+    const baseGrams = base === 'yuzu' ? 3 : 4;
+    const grams = Number(Math.max(2, Math.round(baseGrams * sizeMult * strMult * 2) / 2).toFixed(1));
+    const whiskWaterMl = Math.round((base === 'oat' ? 35 : 35) * sizeMult);
+    const baseMlMap = { milk: 135, oat: 140, coconut: 150, yuzu: 130 };
+    const baseMl = Math.round((baseMlMap[base] || 135) * sizeMult);
+    const iceGrams = Math.round(110 * sizeMult);
+    const tempMap = { milk: '80°C', oat: '78°C', coconut: '80°C', yuzu: '78°C' };
+    const tipMap = {
+      milk: 'เทนมสดเย็นจัดบนน้ำแข็งก่อน แล้วรินช็อตมัทฉะช้าๆ ด้านบนเพื่อแยกชั้นสวย',
+      oat: 'นมโอ๊ตมีความหวานธรรมชาติ แนะนำใช้ชาโทนถั่ว (Yame) หรือตีเย็นด้วยนมโอ๊ต 40ml',
+      coconut: 'ใช้น้ำมะพร้าวน้ำหอมแช่เย็นจัด รินช็อตมัทฉะบนก้อนน้ำแข็งจะแยกชั้นสีเขียว-ใสชัด',
+      yuzu: 'ใส่ไซรัปยูซุ 20–25ml ก้นแก้ว + น้ำแข็ง + โซดา/โทนิค แล้วค่อยท็อปมัทฉะเบาๆ'
+    };
+    const labelMap = {
+      milk: 'Iced Matcha Latte',
+      oat: 'Oat Milk Matcha Latte',
+      coconut: 'Coconut Matcha',
+      yuzu: 'Yuzu Matcha Soda'
+    };
+
+    return {
+      size, strength, base,
+      drinkName: `${labelMap[base]} (${size})`,
+      drinkType: base === 'coconut' ? 'coconut' : (base === 'yuzu' ? 'pure' : 'latte'),
+      grams,
+      whiskWaterMl,
+      baseMl,
+      iceGrams,
+      temp: tempMap[base] || '80°C',
+      whiskSec: base === 'oat' ? 35 : 30,
+      caffeineMg: Math.round(grams * 32),
+      theanineMg: Math.round(grams * 20),
+      tip: tipMap[base]
+    };
+  }
+
+  function applyRestockLot(item, lot = {}) {
+    const base = normalizeInventoryItem(item);
+    const addGrams = Math.max(0, safeNum(lot.addGrams, 0));
+    const addPaid = Math.max(0, safeNum(lot.addPaidThb, 0));
+    if (addGrams <= 0) {
+      throw new Error('Restock grams must be greater than 0');
+    }
+    const prevPerGram = base.initialGrams > 0 ? base.paidThb / base.initialGrams : 0;
+    const lotPerGram = addPaid / addGrams;
+    const history = Array.isArray(base.purchaseHistory) && base.purchaseHistory.length
+      ? [...base.purchaseHistory]
+      : [{
+          date: base.createdAt || formatLocalIsoDate(new Date()),
+          grams: base.initialGrams,
+          paidThb: base.paidThb,
+          perGram: Number(prevPerGram.toFixed(2)),
+          channel: base.channel || 'Shopee',
+          note: 'ล็อตแรก'
+        }];
+
+    history.unshift({
+      date: lot.date || formatLocalIsoDate(new Date()),
+      grams: Number(addGrams.toFixed(2)),
+      paidThb: Number(addPaid.toFixed(2)),
+      perGram: Number(lotPerGram.toFixed(2)),
+      channel: lot.channel || base.channel || 'Shopee',
+      note: String(lot.note || '').trim()
+    });
+
+    const nextGrams = Number((base.grams + addGrams).toFixed(2));
+    const nextInitialGrams = Number((base.initialGrams + addGrams).toFixed(2));
+    const nextPaid = Number((base.paidThb + addPaid).toFixed(2));
+    const newPerGram = nextInitialGrams > 0 ? nextPaid / nextInitialGrams : 0;
+
+    const updatedItem = {
+      ...base,
+      grams: nextGrams,
+      initialGrams: nextInitialGrams,
+      paidThb: nextPaid,
+      channel: lot.channel || base.channel,
+      bbf: lot.bbf || base.bbf,
+      status: base.status === 'empty' ? 'freezer' : base.status,
+      purchaseHistory: history
+    };
+
+    return {
+      updatedItem,
+      lotPerGram: Number(lotPerGram.toFixed(2)),
+      prevPerGram: Number(prevPerGram.toFixed(2)),
+      newPerGram: Number(newPerGram.toFixed(2)),
+      diffPerGram: Number((lotPerGram - prevPerGram).toFixed(2))
+    };
+  }
 
   function calcTinFreshness(item, nowMs = Date.now()) {
     if (!item) return { code: 'unknown', label: '—', daysLeft: 0 };
@@ -460,7 +647,10 @@
     inferDrinkType,
     calcBrewCupCost,
     calcStockRunwayMonths,
+    calcBrewRatio,
+    applyRestockLot,
     MATCHA_BRAND_CATALOG,
+    searchMatchaCatalog,
     calcPortfolioMetrics,
     calcDealEvaluation,
     deductBrewGrams,

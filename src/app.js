@@ -781,10 +781,11 @@
                   <button type="button" data-action="brew-cup" data-id="${esc(m.id)}" ${m.grams <= 0 ? 'disabled' : ''} class="flex-1 py-1.5 px-2.5 rounded-xl matcha-gradient text-white text-[11px] font-bold hover:opacity-95 transition disabled:opacity-40">
                     🍵 ชงแก้วนี้
                   </button>
+                  <button type="button" data-action="restock" data-id="${esc(m.id)}" class="py-1.5 px-2.5 rounded-xl surface-card text-[11px] font-bold hover:opacity-80 text-emerald-700 dark:text-emerald-400" title="ซื้อเพิ่ม / ดูประวัติราคา">+ เติม</button>
                   <button type="button" data-action="toggle-open" data-id="${esc(m.id)}" class="py-1.5 px-2.5 rounded-xl surface-card text-[11px] font-bold hover:opacity-80">
-                    ${m.status === 'opened' ? 'พักช่องฟรีซ' : 'เปิดกระปุก'}
+                    ${m.status === 'opened' ? 'พักฟรีซ' : 'เปิด'}
                   </button>
-                  <button type="button" data-action="edit" data-id="${esc(m.id)}" class="py-1.5 px-2.5 rounded-xl surface-card text-[11px] font-bold hover:opacity-80">แก้ไข</button>
+                  <button type="button" data-action="edit" data-id="${esc(m.id)}" class="py-1.5 px-2.5 rounded-xl surface-card text-[11px] font-bold hover:opacity-80">แก้</button>
                   <button type="button" data-action="delete" data-id="${esc(m.id)}" class="py-1.5 px-2 rounded-xl btn-danger-ghost text-[11px] font-bold">ลบ</button>
                 </div>
               </div>
@@ -1413,10 +1414,14 @@
     else if (tab === 'inventory') renderInventory();
     else if (tab === 'brew') {
       renderRecipes();
+      renderBrewRatio();
       renderMoodPicker();
       renderDealChecker();
     } else if (tab === 'tasting') renderTasting();
-    else if (tab === 'wishlist') renderWishlist();
+    else if (tab === 'wishlist') {
+      renderWishlist();
+      renderEncyclopedia();
+    }
     else if (tab === 'strategy') renderStrategy();
     if (window.lucide) lucide.createIcons();
   }
@@ -1710,7 +1715,7 @@
   }
 
   function closeAllModals() {
-    ['matchaModal', 'quickBrewModal', 'calendarDayModal', 'recipeModal', 'confirmModal'].forEach((id) => {
+    ['matchaModal', 'quickBrewModal', 'calendarDayModal', 'restockModal', 'exportPosterModal', 'installGuideModal', 'recipeModal', 'confirmModal'].forEach((id) => {
       document.getElementById(id)?.classList.add('hidden');
     });
     pendingConfirmAction = null;
@@ -1747,7 +1752,7 @@
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') closeAllModals();
   });
-  ['matchaModal', 'quickBrewModal', 'calendarDayModal', 'recipeModal', 'confirmModal'].forEach((id) => {
+  ['matchaModal', 'quickBrewModal', 'calendarDayModal', 'restockModal', 'exportPosterModal', 'installGuideModal', 'recipeModal', 'confirmModal'].forEach((id) => {
     document.getElementById(id)?.addEventListener('click', (e) => {
       if (e.target.id === id) closeAllModals();
     });
@@ -1913,6 +1918,8 @@
 
     if (act === 'brew-cup') {
       openQuickBrewModal(id);
+    } else if (act === 'restock') {
+      openRestockModal(item);
     } else if (act === 'toggle-open') {
       const opening = item.status !== 'opened';
       item.status = opening ? 'opened' : 'freezer';
@@ -2787,8 +2794,302 @@
     }
   });
 
-  // Export Luxury Matcha Portfolio Poster (PNG)
-  document.getElementById('btnExportPosterPng')?.addEventListener('click', () => {
+  // ==================== BREW RATIO STUDIO (S/M/L) ====================
+  const ratioState = { size: 'M', strength: 'standard', base: 'milk' };
+
+  function renderRatioGlassSvg(res) {
+    if (res.base === 'usucha') {
+      return `
+        <svg viewBox="0 0 120 140" class="w-full h-full drop-shadow-sm" aria-hidden="true">
+          <ellipse cx="60" cy="118" rx="38" ry="6" fill="currentColor" opacity="0.1" />
+          <path d="M18 52 Q16 112 60 116 Q104 112 102 52 Z" fill="#1F2F27" stroke="#DFC080" stroke-width="1.6" />
+          <ellipse cx="60" cy="54" rx="41" ry="8" fill="#4EA874" />
+          <ellipse cx="60" cy="53" rx="34" ry="5" fill="#9DE3B5" opacity="0.8" />
+          <text x="60" y="92" text-anchor="middle" fill="#DFC080" font-size="11" font-weight="800" font-family="JetBrains Mono, monospace">${res.grams}g • ${res.whiskWaterMl}ml</text>
+        </svg>
+      `;
+    }
+    const baseColors = {
+      milk: { fill: '#F7F3E9', stroke: '#DFC080', label: 'นมสด' },
+      oat: { fill: '#EADBC0', stroke: '#C9A663', label: 'นมโอ๊ต' },
+      coconut: { fill: '#DCF5F0', stroke: '#7CCBBF', label: 'น้ำมะพร้าว' },
+      yuzu: { fill: '#FDE68A', stroke: '#F59E0B', label: 'ยูซุโซดา' }
+    };
+    const bc = baseColors[res.base] || baseColors.milk;
+    const matchaH = res.strength === 'rich' ? 38 : (res.strength === 'light' ? 24 : 31);
+    return `
+      <svg viewBox="0 0 110 150" class="w-full h-full drop-shadow-sm" aria-hidden="true">
+        <defs>
+          <clipPath id="tallGlassClip">
+            <path d="M22 18 L88 18 L80 132 Q79 138 72 138 L38 138 Q31 138 30 132 Z" />
+          </clipPath>
+        </defs>
+        <ellipse cx="55" cy="143" rx="30" ry="4" fill="currentColor" opacity="0.12" />
+        <g clip-path="url(#tallGlassClip)">
+          <rect x="20" y="${26 + matchaH}" width="70" height="${120 - matchaH}" fill="${bc.fill}" />
+          <rect x="20" y="26" width="70" height="${matchaH}" fill="#2E7D54" />
+          <ellipse cx="55" cy="26" rx="34" ry="4.5" fill="#8AE2B4" opacity="0.85" />
+          <rect x="33" y="42" width="16" height="16" rx="3" fill="#FFFFFF" opacity="0.32" transform="rotate(-10 41 50)" />
+          <rect x="57" y="54" width="16" height="16" rx="3" fill="#FFFFFF" opacity="0.28" transform="rotate(14 65 62)" />
+          <rect x="42" y="76" width="16" height="16" rx="3" fill="#FFFFFF" opacity="0.24" transform="rotate(-6 50 84)" />
+        </g>
+        <path d="M22 18 L88 18 L80 132 Q79 138 72 138 L38 138 Q31 138 30 132 Z" fill="none" stroke="${bc.stroke}" stroke-width="2" />
+        <text x="55" y="124" text-anchor="middle" fill="#16241D" font-size="9.5" font-weight="800" font-family="JetBrains Mono, monospace">${res.size} • ${res.baseMl}ml</text>
+      </svg>
+    `;
+  }
+
+  function renderBrewRatio() {
+    const res = E.calcBrewRatio(ratioState);
+    document.querySelectorAll('.ratio-size-btn').forEach((b) => b.classList.toggle('active', b.dataset.ratioSize === ratioState.size));
+    document.querySelectorAll('.ratio-str-btn').forEach((b) => b.classList.toggle('active', b.dataset.ratioStr === ratioState.strength));
+    document.querySelectorAll('.ratio-base-btn').forEach((b) => b.classList.toggle('active', b.dataset.ratioBase === ratioState.base));
+
+    const setT = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+    const baseLabels = { milk: 'นมวัวสด', oat: 'นมโอ๊ต', coconut: 'น้ำมะพร้าว', usucha: 'ชงใส (ไม่ผสมนม)', yuzu: 'ยูซุ + โซดา/โทนิค' };
+    setT('ratioDrinkTitle', res.drinkName);
+    setT('ratioCafPill', `~${res.caffeineMg} mg caf • ${res.theanineMg} mg L-Th`);
+    setT('ratioOutGrams', `${res.grams} g`);
+    setT('ratioOutTemp', res.temp);
+    setT('ratioOutWater', `${res.whiskWaterMl} ml`);
+    setT('ratioBaseLabel', baseLabels[res.base] || 'ฐานเครื่องดื่ม');
+    setT('ratioOutBase', res.baseMl > 0 ? `${res.baseMl} ml` : '—');
+    setT('ratioOutIce', res.iceGrams > 0 ? `${res.iceGrams}g • ${res.whiskSec}s` : `ไม่ใส่น้ำแข็ง • ${res.whiskSec}s`);
+    setT('ratioOutTip', `💡 ${res.tip}`);
+    const gv = document.getElementById('ratioGlassVisual');
+    if (gv) gv.innerHTML = renderRatioGlassSvg(res);
+  }
+
+  document.querySelectorAll('.ratio-size-btn').forEach((b) => b.addEventListener('click', () => { ratioState.size = b.dataset.ratioSize; renderBrewRatio(); }));
+  document.querySelectorAll('.ratio-str-btn').forEach((b) => b.addEventListener('click', () => { ratioState.strength = b.dataset.ratioStr; renderBrewRatio(); }));
+  document.querySelectorAll('.ratio-base-btn').forEach((b) => b.addEventListener('click', () => { ratioState.base = b.dataset.ratioBase; renderBrewRatio(); }));
+  document.getElementById('btnBrewFromRatio')?.addEventListener('click', () => {
+    const res = E.calcBrewRatio(ratioState);
+    openQuickBrewModal(null);
+    const gInp = document.getElementById('qbGramsInput');
+    if (gInp) gInp.value = String(res.grams);
+    const dSel = document.getElementById('qbDrinkSelect');
+    if (dSel) {
+      const idx = Array.from(dSel.options).findIndex((o) => o.dataset.dtype === res.drinkType);
+      if (idx >= 0) dSel.selectedIndex = idx;
+    }
+    updateQuickBrewPreview();
+  });
+  document.getElementById('btnTimerFromRatio')?.addEventListener('click', () => {
+    const res = E.calcBrewRatio(ratioState);
+    setTimerSec(res.whiskSec);
+    document.querySelector('.subtab-btn[data-subtab="picker"]')?.click();
+  });
+
+  // ==================== JAPANESE MATCHA ENCYCLOPEDIA (52 MODELS) ====================
+  function renderEncyclopedia() {
+    const brandSel = document.getElementById('encBrandFilter');
+    if (brandSel && brandSel.options.length <= 1) {
+      Object.entries(E.MATCHA_BRAND_CATALOG).forEach(([brand, info]) => {
+        const opt = document.createElement('option');
+        opt.value = brand;
+        opt.textContent = `${brand} (${info.models.length})`;
+        brandSel.appendChild(opt);
+      });
+    }
+    const items = E.searchMatchaCatalog({
+      query: document.getElementById('encSearchInput')?.value || '',
+      brand: brandSel?.value || 'ALL',
+      origin: document.getElementById('encOriginFilter')?.value || 'ALL',
+      tier: document.getElementById('encTierFilter')?.value || 'ALL',
+      flavor: document.getElementById('encFlavorFilter')?.value || 'ALL'
+    });
+    const badge = document.getElementById('encCountBadge');
+    if (badge) badge.textContent = `${items.length} รุ่น`;
+
+    const tagLabels = { nutty: '🥜 Nutty', umami: '🌿 Umami', sweet: '🍯 Sweet', creamy: '🥛 Creamy', bold: '🔥 Bold', latte: '🧊 Latte', refreshing: '✨ Fresh' };
+    const grid = document.getElementById('encyclopediaGrid');
+    if (!grid) return;
+    grid.innerHTML = items.length
+      ? items.map((m) => `
+          <div class="surface-card rounded-2xl p-4 flex flex-col justify-between gap-3">
+            <div class="space-y-2">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="text-[10px] font-bold uppercase tracking-wider" style="color: var(--text-secondary);">${esc(m.brand)} • ${esc(m.origin)}</div>
+                  <h3 class="text-sm font-extrabold mt-0.5 truncate">${esc(m.name)}</h3>
+                </div>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${tierBadgeClass(m.tier)}">${esc(m.tier)}</span>
+              </div>
+              <p class="text-xs leading-relaxed" style="color: var(--text-secondary);">${esc(m.profile)}</p>
+              <div class="flex flex-wrap items-center gap-1">
+                <span class="text-[10px] font-mono-num font-bold px-2 py-0.5 rounded-full badge-neutral">${m.grams}g</span>
+                ${(m.flavorTags || []).map((t) => `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full badge-emerald">${esc(tagLabels[t] || t)}</span>`).join('')}
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 pt-1">
+              <button type="button" data-enc-wl="1" data-brand="${esc(m.brand)}" data-model="${esc(m.name)}" data-grams="${m.grams}" class="flex-1 py-1.5 px-2.5 rounded-xl surface-card text-[11px] font-bold hover:opacity-85">❤️ ใส่ Wishlist</button>
+              <button type="button" data-enc-inv="1" data-brand="${esc(m.brand)}" data-model="${esc(m.name)}" data-grams="${m.grams}" data-tier="${esc(m.tier)}" data-origin="${esc(m.origin)}" data-profile="${esc(m.profile)}" class="flex-1 py-1.5 px-2.5 rounded-xl matcha-gradient text-white text-[11px] font-bold hover:opacity-95">+ เข้าคลังเลย</button>
+            </div>
+          </div>
+        `).join('')
+      : '<div class="surface-card rounded-2xl p-6 text-center text-xs col-span-full" style="color: var(--text-secondary);">ไม่พบรุ่นมัทฉะตามตัวกรองที่เลือก</div>';
+  }
+
+  document.querySelectorAll('.wl-subtab-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = btn.dataset.wlSubtab;
+      document.querySelectorAll('.wl-subtab-btn').forEach((b) => b.classList.toggle('active', b === btn));
+      document.querySelectorAll('.wl-subtab-panel').forEach((p) => p.classList.add('hidden'));
+      document.getElementById(`wl-subtab-${target}`)?.classList.remove('hidden');
+      if (target === 'encyclopedia') renderEncyclopedia();
+    });
+  });
+  ['encSearchInput', 'encBrandFilter', 'encOriginFilter', 'encTierFilter', 'encFlavorFilter'].forEach((id) => {
+    document.getElementById(id)?.addEventListener('input', renderEncyclopedia);
+    document.getElementById(id)?.addEventListener('change', renderEncyclopedia);
+  });
+  document.getElementById('encyclopediaGrid')?.addEventListener('click', (e) => {
+    const wlBtn = e.target.closest('button[data-enc-wl]');
+    if (wlBtn) {
+      const brand = wlBtn.dataset.brand;
+      const model = wlBtn.dataset.model;
+      const grams = Math.max(1, E.safeNum(wlBtn.dataset.grams, 40));
+      state.wishlist.unshift({ id: 'w_' + Date.now(), brand, model, channel: 'Shopee', priceThb: '', grams, url: '', note: '' });
+      saveState();
+      renderWishlist();
+      showToast(`เพิ่ม ${brand} — ${model} ลง Wishlist แล้ว ❤️`);
+      return;
+    }
+    const invBtn = e.target.closest('button[data-enc-inv]');
+    if (invBtn) {
+      openMatchaModal(null);
+      document.getElementById('mName').value = `${invBtn.dataset.brand} ${invBtn.dataset.model}`;
+      document.getElementById('mInitialGrams').value = invBtn.dataset.grams || '40';
+      document.getElementById('mGrams').value = invBtn.dataset.grams || '40';
+      document.getElementById('mTier').value = invBtn.dataset.tier || 'Mid-Premium';
+      document.getElementById('mOrigin').value = invBtn.dataset.origin || 'Uji';
+      document.getElementById('mNote').value = invBtn.dataset.profile || '';
+      updateMatchaPreview();
+    }
+  });
+
+  // ==================== RESTOCK LOT & PRICE HISTORY MODAL ====================
+  function updateRestockCompare() {
+    const id = document.getElementById('restockMatchaId')?.value;
+    const item = state.inventory.find((m) => m.id === id);
+    const box = document.getElementById('rsLiveCompare');
+    if (!item || !box) return;
+    const addG = Math.max(0, E.safeNum(document.getElementById('rsAddGrams')?.value, 0));
+    const addP = Math.max(0, E.safeNum(document.getElementById('rsAddPaid')?.value, 0));
+    const prevPg = item.initialGrams > 0 ? item.paidThb / item.initialGrams : 0;
+    const lotPg = addG > 0 ? addP / addG : 0;
+    const diff = lotPg - prevPg;
+    const newPg = (item.initialGrams + addG) > 0 ? (item.paidThb + addP) / (item.initialGrams + addG) : 0;
+    const verdict = addG <= 0 ? 'กรอกน้ำหนักที่ซื้อเพิ่ม' : (diff <= -0.1 ? `🟢 รอบนี้ถูกกว่าเดิม ${fmt(diff, 2)} ฿/g` : (diff >= 0.1 ? `🟡 รอบนี้แพงกว่าเดิม +${fmt(diff, 2)} ฿/g` : '⚪ ราคาเท่าเดิม'));
+    box.innerHTML = `
+      <div class="flex justify-between"><span>ล็อตใหม่: <strong>฿${fmt(lotPg, 2)}/g</strong></span><span>${verdict}</span></div>
+      <div class="flex justify-between" style="color: var(--text-secondary);"><span>ต้นทุนเฉลี่ยใหม่: <strong>฿${fmt(newPg, 2)}/g</strong></span><span>คงเหลือรวม: <strong>${fmt(item.grams + addG, 0)}g</strong></span></div>
+    `;
+  }
+
+  function openRestockModal(item) {
+    if (!item) return;
+    document.getElementById('restockMatchaId').value = item.id;
+    document.getElementById('restockModalTitle').textContent = `📦 เติมสต็อก: ${item.name}`;
+    const prevPg = item.initialGrams > 0 ? item.paidThb / item.initialGrams : 0;
+    document.getElementById('restockSubtitle').textContent = `คงเหลือปัจจุบัน ${fmt(item.grams, 0)}g • ต้นทุนเดิม ฿${fmt(prevPg, 2)}/g`;
+    document.getElementById('rsAddGrams').value = '40';
+    document.getElementById('rsAddPaid').value = String(Math.round(prevPg * 40) || 400);
+    document.getElementById('rsChannel').value = item.channel || 'Shopee';
+    document.getElementById('rsBbf').value = E.addMonthsLocalIsoDate(6);
+    document.getElementById('rsNote').value = '';
+    updateRestockCompare();
+
+    const hist = Array.isArray(item.purchaseHistory) && item.purchaseHistory.length
+      ? item.purchaseHistory
+      : [{ date: 'ล็อตตั้งต้น', grams: item.initialGrams, paidThb: item.paidThb, perGram: Number(prevPg.toFixed(2)), channel: item.channel, note: item.note || '' }];
+    document.getElementById('rsHistoryList').innerHTML = hist.map((h) => `
+      <div class="flex items-center justify-between gap-2 rounded-xl px-3 py-2" style="background-color: var(--bg-subtle);">
+        <div class="min-w-0">
+          <div class="font-bold truncate">${esc(h.channel || 'Shopee')} • ${fmt(h.grams, 0)}g • ฿${fmt(h.paidThb, 2)}</div>
+          <div class="text-[10px]" style="color: var(--text-secondary);">${esc(formatThaiDate(h.date))}${h.note ? ` • ${esc(h.note)}` : ''}</div>
+        </div>
+        <span class="font-mono-num font-extrabold shrink-0">฿${fmt(h.perGram, 2)}/g</span>
+      </div>
+    `).join('');
+
+    document.getElementById('restockModal').classList.remove('hidden');
+  }
+
+  ['btnCloseRestockModal', 'btnCancelRestockModal'].forEach((id) => {
+    document.getElementById(id)?.addEventListener('click', () => document.getElementById('restockModal')?.classList.add('hidden'));
+  });
+  ['rsAddGrams', 'rsAddPaid'].forEach((id) => {
+    document.getElementById(id)?.addEventListener('input', updateRestockCompare);
+  });
+  document.getElementById('btnConfirmRestock')?.addEventListener('click', () => {
+    const id = document.getElementById('restockMatchaId').value;
+    const idx = state.inventory.findIndex((m) => m.id === id);
+    if (idx === -1) return;
+    const addGrams = E.safeNum(document.getElementById('rsAddGrams').value, 0);
+    const addPaidThb = E.safeNum(document.getElementById('rsAddPaid').value, 0);
+    if (addGrams <= 0) { showToast('กรุณากรอกน้ำหนักกรัมที่ซื้อเพิ่ม', 'rose'); return; }
+    const res = E.applyRestockLot(state.inventory[idx], {
+      addGrams,
+      addPaidThb,
+      channel: document.getElementById('rsChannel').value,
+      bbf: document.getElementById('rsBbf').value,
+      note: document.getElementById('rsNote').value,
+      date: E.formatLocalIsoDate(new Date())
+    });
+    state.inventory[idx] = res.updatedItem;
+    saveState();
+    document.getElementById('restockModal').classList.add('hidden');
+    renderTab(activeTab);
+    showToast(`เติมสต็อก ${res.updatedItem.name} +${fmt(addGrams, 0)}g (เฉลี่ยใหม่ ฿${fmt(res.newPerGram, 2)}/g) แล้ว!`);
+  });
+
+  // ==================== PWA INSTALL GUIDE MODAL ====================
+  let deferredInstallPrompt = null;
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    document.getElementById('btnNativePwaInstall')?.classList.remove('hidden');
+  });
+  document.getElementById('btnOpenInstallGuide')?.addEventListener('click', () => {
+    closeMobileSidebar();
+    document.getElementById('installGuideModal')?.classList.remove('hidden');
+  });
+  ['btnCloseInstallGuide', 'btnCloseInstallGuideBottom'].forEach((id) => {
+    document.getElementById(id)?.addEventListener('click', () => document.getElementById('installGuideModal')?.classList.add('hidden'));
+  });
+  document.getElementById('btnNativePwaInstall')?.addEventListener('click', async () => {
+    if (!deferredInstallPrompt) return;
+    deferredInstallPrompt.prompt();
+    await deferredInstallPrompt.userChoice;
+    deferredInstallPrompt = null;
+    document.getElementById('btnNativePwaInstall')?.classList.add('hidden');
+    document.getElementById('installGuideModal')?.classList.add('hidden');
+  });
+
+  // ==================== EXPORT STUDIO (4:5 PORTFOLIO + 9:16 IG STORY WRAPPED) ====================
+  function triggerCanvasPngDownload(canvas, filename, toastMsg) {
+    canvas.toBlob(async (blob) => {
+      if (blob && navigator.canShare) {
+        const file = new File([blob], filename, { type: 'image/png' });
+        if (navigator.canShare({ files: [file] })) {
+          try {
+            await navigator.share({ files: [file], title: 'Matcha Master Summary' });
+            showToast(toastMsg);
+            return;
+          } catch (e) {}
+        }
+      }
+      const a = document.createElement('a');
+      a.href = canvas.toDataURL('image/png');
+      a.download = filename;
+      a.click();
+      showToast(toastMsg);
+    }, 'image/png');
+  }
+
+  function downloadPortfolioCardPng() {
     const m = E.calcPortfolioMetrics(state.inventory, state.settings);
     const localDate = E.formatLocalIsoDate(new Date());
     const canvas = document.createElement('canvas');
@@ -2797,12 +3098,12 @@
     const ctx = canvas.getContext('2d');
 
     const grad = ctx.createLinearGradient(0, 0, 1080, 1350);
-    grad.addColorStop(0, '#13281E');
+    grad.addColorStop(0, '#10241A');
     grad.addColorStop(1, '#1E3F2F');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 1080, 1350);
 
-    ctx.strokeStyle = 'rgba(223, 193, 132, 0.45)';
+    ctx.strokeStyle = 'rgba(223, 193, 132, 0.48)';
     ctx.lineWidth = 3;
     ctx.strokeRect(48, 48, 984, 1254);
 
@@ -2863,11 +3164,171 @@
     ctx.font = '500 22px "IBM Plex Sans Thai", sans-serif';
     ctx.fillText(`ประหยัดกว่าคาเฟ่เฉลี่ย ฿${m.saveMin} – ฿${m.saveMax} / แก้ว  •  บันทึกวันที่ ${localDate}`, 96, 1235);
 
-    const a = document.createElement('a');
-    a.href = canvas.toDataURL('image/png');
-    a.download = `eve_matcha_summary_${localDate}.png`;
-    a.click();
-    showToast('📸 ดาวน์โหลดภาพสรุปพอร์ตมัทฉะ (PNG) เรียบร้อยแล้ว!');
+    triggerCanvasPngDownload(canvas, `matcha_portfolio_${localDate}.png`, '📸 ดาวน์โหลดภาพสรุปพอร์ต (4:5) เรียบร้อยแล้ว!');
+  }
+
+  function downloadWrappedStoryPng() {
+    const m = E.calcPortfolioMetrics(state.inventory, state.settings);
+    const now = new Date();
+    const localDate = E.formatLocalIsoDate(now);
+    const streak = E.calcBrewStreak(state.brewLogs, now);
+    const heatmap = E.buildLast30DaysHeatmap(state.brewLogs, now);
+    const savedTotal = state.brewLogs.reduce((s, l) => s + Math.max(0, state.settings.cafeAvgThb - E.safeNum(l.costThb, m.latteCost)), 0);
+
+    // Find #1 most brewed brand (fallback to highest-rated or first inventory item)
+    const counts = {};
+    state.brewLogs.forEach((l) => { if (l.matchaName) counts[l.matchaName] = (counts[l.matchaName] || 0) + 1; });
+    const topEntry = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
+    const topName = topEntry ? topEntry[0] : (state.inventory[0]?.name || 'Ceremonial Matcha');
+    const topMeta = topEntry ? `ชงไปแล้ว ${topEntry[1]} แก้ว` : `${m.brandCount} แบรนด์ในคลัง • ฿${fmt(m.avgPerGram, 2)}/g`;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = 1080;
+    canvas.height = 1920;
+    const ctx = canvas.getContext('2d');
+
+    const drawStory = (crestImg) => {
+      const grad = ctx.createLinearGradient(0, 0, 1080, 1920);
+      grad.addColorStop(0, '#0C1E15');
+      grad.addColorStop(0.5, '#173728');
+      grad.addColorStop(1, '#0F241A');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 1080, 1920);
+
+      // Decorative double gold frame
+      ctx.strokeStyle = 'rgba(223, 193, 132, 0.45)';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(48, 56, 984, 1808);
+      ctx.strokeStyle = 'rgba(223, 193, 132, 0.18)';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(64, 72, 952, 1776);
+
+      // Kyoto Crest emblem circle
+      if (crestImg) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(540, 215, 76, 0, Math.PI * 2);
+        ctx.clip();
+        ctx.drawImage(crestImg, 464, 139, 152, 152);
+        ctx.restore();
+        ctx.strokeStyle = '#DFC184';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(540, 215, 78, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      const brandTitle = (state.settings.profileName || 'EVE MATCHA').trim().toUpperCase();
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#DFC184';
+      ctx.font = '700 26px "Plus Jakarta Sans", sans-serif';
+      ctx.fillText(`${brandTitle}  •  MATCHA WRAPPED`, 540, 355);
+
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = 'italic 700 78px "Cormorant Garamond", Georgia, serif';
+      ctx.fillText('My Tea Ritual', 540, 445);
+
+      // 3 Hero Stat Boxes
+      const stats = [
+        ['CUPS BREWED', `${state.brewLogs.length}`, 'แก้วทั้งหมด'],
+        ['SAVED VS CAFE', `฿${fmt(savedTotal, 0)}`, 'ประหยัดสะสม'],
+        ['STREAK', `${streak.currentStreak} วัน`, `สูงสุด ${streak.longestStreak} วัน`]
+      ];
+      stats.forEach((st, i) => {
+        const bx = 96 + i * 304;
+        const by = 520;
+        ctx.fillStyle = 'rgba(255,255,255,0.07)';
+        ctx.fillRect(bx, by, 280, 210);
+        ctx.strokeStyle = 'rgba(223,193,132,0.32)';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(bx, by, 280, 210);
+        ctx.fillStyle = '#DFC184';
+        ctx.font = '700 18px "Plus Jakarta Sans", sans-serif';
+        ctx.fillText(st[0], bx + 140, by + 48);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = '800 46px "JetBrains Mono", monospace';
+        ctx.fillText(st[1], bx + 140, by + 124);
+        ctx.fillStyle = '#B7CEC2';
+        ctx.font = '500 22px "IBM Plex Sans Thai", sans-serif';
+        ctx.fillText(st[2], bx + 140, by + 174);
+      });
+
+      // #1 Top Matcha Crown Card
+      ctx.fillStyle = 'rgba(223,193,132,0.12)';
+      ctx.fillRect(96, 780, 888, 220);
+      ctx.strokeStyle = 'rgba(223,193,132,0.45)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(96, 780, 888, 220);
+      ctx.fillStyle = '#DFC184';
+      ctx.font = '700 24px "Plus Jakarta Sans", sans-serif';
+      ctx.fillText('👑  SIGNATURE MATCHA #1', 540, 838);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = '800 46px "Plus Jakarta Sans", "IBM Plex Sans Thai", sans-serif';
+      ctx.fillText(topName.length > 26 ? topName.slice(0, 25) + '…' : topName, 540, 912);
+      ctx.fillStyle = '#A7DFB9';
+      ctx.font = '600 26px "IBM Plex Sans Thai", sans-serif';
+      ctx.fillText(topMeta, 540, 966);
+
+      // 30-Day Mini Ritual Heatmap
+      ctx.fillStyle = '#DFC184';
+      ctx.font = '700 24px "Plus Jakarta Sans", sans-serif';
+      ctx.fillText('30-DAY TEA RITUAL CALENDAR', 540, 1086);
+      const heatColors = ['rgba(255,255,255,0.09)', '#52B788', '#2D936C', '#DFC184'];
+      const cellSize = 72;
+      const gap = 16;
+      const startX = 540 - ((10 * cellSize + 9 * gap) / 2);
+      heatmap.forEach((d, idx) => {
+        const col = idx % 10;
+        const row = Math.floor(idx / 10);
+        const cx = startX + col * (cellSize + gap);
+        const cy = 1126 + row * (cellSize + gap);
+        ctx.fillStyle = heatColors[d.level] || heatColors[0];
+        ctx.fillRect(cx, cy, cellSize, cellSize);
+        ctx.fillStyle = d.level > 0 ? '#0E1F16' : 'rgba(255,255,255,0.45)';
+        ctx.font = '700 22px "JetBrains Mono", monospace';
+        ctx.fillText(String(d.dayNum), cx + cellSize / 2, cy + 44);
+      });
+
+      // Stock & Cost Summary Footer Strip
+      ctx.fillStyle = 'rgba(255,255,255,0.06)';
+      ctx.fillRect(96, 1455, 888, 175);
+      ctx.strokeStyle = 'rgba(223,193,132,0.25)';
+      ctx.strokeRect(96, 1455, 888, 175);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = '700 32px "JetBrains Mono", monospace';
+      ctx.fillText(`${fmt(m.totalGrams, 0)} g  •  ${m.brandCount} Brands  •  ฿${fmt(m.latteCost, 2)}/Latte`, 540, 1528);
+      ctx.fillStyle = '#9DB8AA';
+      ctx.font = '500 24px "IBM Plex Sans Thai", sans-serif';
+      ctx.fillText(`ประหยัดกว่าคาเฟ่เฉลี่ย ฿${m.saveMin} – ฿${m.saveMax} / แก้ว`, 540, 1585);
+
+      ctx.fillStyle = '#DFC184';
+      ctx.font = '700 24px "JetBrains Mono", monospace';
+      ctx.fillText(`evematchastock.vercel.app  •  ${localDate}`, 540, 1775);
+      ctx.textAlign = 'left';
+
+      triggerCanvasPngDownload(canvas, `matcha_wrapped_story_${localDate}.png`, '✨ ดาวน์โหลดการ์ด IG Story "Matcha Wrapped" (9:16) เรียบร้อยแล้ว!');
+    };
+
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => drawStory(img);
+    img.onerror = () => drawStory(null);
+    img.src = '/assets/logo-matcha.jpg';
+  }
+
+  document.getElementById('btnExportPosterPng')?.addEventListener('click', () => {
+    document.getElementById('exportPosterModal')?.classList.remove('hidden');
+  });
+  document.getElementById('btnCloseExportModal')?.addEventListener('click', () => {
+    document.getElementById('exportPosterModal')?.classList.add('hidden');
+  });
+  document.getElementById('btnDownloadPortfolioCard')?.addEventListener('click', () => {
+    document.getElementById('exportPosterModal')?.classList.add('hidden');
+    downloadPortfolioCardPng();
+  });
+  document.getElementById('btnDownloadWrappedStory')?.addEventListener('click', () => {
+    document.getElementById('exportPosterModal')?.classList.add('hidden');
+    downloadWrappedStoryPng();
   });
 
   // Register Offline Service Worker on HTTPS (Vercel) or localhost

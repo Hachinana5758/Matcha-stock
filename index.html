@@ -93,10 +93,16 @@
             <input id="importJsonInput" type="file" accept=".json" class="hidden" />
           </label>
         </div>
-        <button id="btnShareApp" type="button" class="w-full flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl surface-card text-[11px] font-bold hover:opacity-85 transition">
-          <i data-lucide="share-2" class="w-3.5 h-3.5 shrink-0 text-emerald-700 dark:text-emerald-400"></i>
-          <span>แชร์เว็บนี้ให้เพื่อนใช้</span>
-        </button>
+        <div class="grid grid-cols-2 gap-1.5">
+          <button id="btnShareApp" type="button" class="flex items-center justify-center gap-1 px-2 py-2 rounded-xl surface-card text-[11px] font-bold hover:opacity-85 transition">
+            <i data-lucide="share-2" class="w-3.5 h-3.5 shrink-0 text-emerald-700 dark:text-emerald-400"></i>
+            <span>แชร์ให้เพื่อน</span>
+          </button>
+          <button id="btnOpenInstallGuide" type="button" class="flex items-center justify-center gap-1 px-2 py-2 rounded-xl surface-card text-[11px] font-bold hover:opacity-85 transition">
+            <i data-lucide="smartphone" class="w-3.5 h-3.5 shrink-0 text-amber-600 dark:text-amber-400"></i>
+            <span>ลงจอมือถือ</span>
+          </button>
+        </div>
         <div class="flex items-center justify-between text-[11px] px-1" style="color: var(--text-secondary);">
           <span id="sidebarStockSummary" class="font-mono-num font-semibold">710 g • 12 แบรนด์</span>
           <span id="sidebarOpenCount" class="font-semibold">เปิด 0/2</span>
@@ -549,8 +555,83 @@
           <!-- Sub-tabs -->
           <div class="surface-card rounded-2xl p-1.5 inline-flex flex-wrap gap-1">
             <button type="button" data-subtab="recipes" class="subtab-btn active">คลังสูตรชง (9+)</button>
+            <button type="button" data-subtab="ratio" class="subtab-btn">คำนวณสัดส่วน S/M/L</button>
             <button type="button" data-subtab="picker" class="subtab-btn">เลือกชง &amp; จับเวลาตีชา</button>
             <button type="button" data-subtab="deal" class="subtab-btn">เช็กดีลก่อนซื้อ</button>
+          </div>
+
+          <!-- Sub-tab 3R: Smart Brew Ratio Calculator (S/M/L + Strength + Base) -->
+          <div id="subtab-ratio" class="subtab-panel hidden grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div class="lg:col-span-6 surface-card rounded-2xl p-5 space-y-4">
+              <div>
+                <h2 class="text-sm font-extrabold">เครื่องคำนวณสัดส่วนชง (Matcha Ratio Studio)</h2>
+                <p class="text-xs" style="color: var(--text-secondary);">เลือกไซส์แก้ว ระดับความเข้ม และฐานเครื่องดื่ม ระบบคำนวณกรัม น้ำอุ่น นม และน้ำแข็งให้เป๊ะ</p>
+              </div>
+              <div class="space-y-3 text-xs">
+                <div>
+                  <label class="block font-bold mb-1.5">1. ไซส์แก้ว</label>
+                  <div class="grid grid-cols-3 gap-2">
+                    <button type="button" data-ratio-size="S" class="ratio-size-btn px-3 py-2.5 rounded-xl surface-card font-bold text-center">S • 12oz</button>
+                    <button type="button" data-ratio-size="M" class="ratio-size-btn active px-3 py-2.5 rounded-xl surface-card font-bold text-center">M • 16oz</button>
+                    <button type="button" data-ratio-size="L" class="ratio-size-btn px-3 py-2.5 rounded-xl surface-card font-bold text-center">L • 22oz</button>
+                  </div>
+                </div>
+                <div>
+                  <label class="block font-bold mb-1.5">2. ระดับความเข้ม</label>
+                  <div class="grid grid-cols-3 gap-2">
+                    <button type="button" data-ratio-str="light" class="ratio-str-btn px-3 py-2.5 rounded-xl surface-card font-bold text-center">🌿 ดื่มง่าย</button>
+                    <button type="button" data-ratio-str="standard" class="ratio-str-btn active px-3 py-2.5 rounded-xl surface-card font-bold text-center">🍵 มาตรฐาน</button>
+                    <button type="button" data-ratio-str="rich" class="ratio-str-btn px-3 py-2.5 rounded-xl surface-card font-bold text-center">🔥 เข้มข้น</button>
+                  </div>
+                </div>
+                <div>
+                  <label class="block font-bold mb-1.5">3. ฐานเครื่องดื่ม</label>
+                  <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    <button type="button" data-ratio-base="milk" class="ratio-base-btn active px-3 py-2 rounded-xl surface-card font-bold">🥛 นมวัวสด</button>
+                    <button type="button" data-ratio-base="oat" class="ratio-base-btn px-3 py-2 rounded-xl surface-card font-bold">🌾 นมโอ๊ต</button>
+                    <button type="button" data-ratio-base="coconut" class="ratio-base-btn px-3 py-2 rounded-xl surface-card font-bold">🥥 น้ำมะพร้าว</button>
+                    <button type="button" data-ratio-base="usucha" class="ratio-base-btn px-3 py-2 rounded-xl surface-card font-bold">🍵 ชงใส Usucha</button>
+                    <button type="button" data-ratio-base="yuzu" class="ratio-base-btn px-3 py-2 rounded-xl surface-card font-bold">🍋 ยูซุโซดา</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="lg:col-span-6 surface-card rounded-2xl p-5 flex flex-col justify-between gap-4">
+              <div class="flex flex-col sm:flex-row items-center gap-5">
+                <!-- Visual Layered Glass SVG -->
+                <div id="ratioGlassVisual" class="w-32 h-40 shrink-0 flex items-center justify-center"></div>
+                <div class="flex-1 w-full space-y-2.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <h3 id="ratioDrinkTitle" class="text-base font-extrabold">Iced Matcha Latte (M)</h3>
+                    <span id="ratioCafPill" class="text-[10px] font-mono-num font-bold px-2 py-0.5 rounded-full badge-emerald">~128 mg caf</span>
+                  </div>
+                  <div class="grid grid-cols-2 gap-2 text-xs">
+                    <div class="rounded-xl p-2.5" style="background-color: var(--bg-subtle);">
+                      <div class="text-[10px]" style="color: var(--text-secondary);">ผงมัทฉะ</div>
+                      <div id="ratioOutGrams" class="text-base font-extrabold font-mono-num">4.0 g</div>
+                    </div>
+                    <div class="rounded-xl p-2.5" style="background-color: var(--bg-subtle);">
+                      <div class="text-[10px]" style="color: var(--text-secondary);">น้ำตีชา (<span id="ratioOutTemp">80°C</span>)</div>
+                      <div id="ratioOutWater" class="text-base font-extrabold font-mono-num">35 ml</div>
+                    </div>
+                    <div class="rounded-xl p-2.5" style="background-color: var(--bg-subtle);">
+                      <div id="ratioBaseLabel" class="text-[10px]" style="color: var(--text-secondary);">นมสด</div>
+                      <div id="ratioOutBase" class="text-base font-extrabold font-mono-num">135 ml</div>
+                    </div>
+                    <div class="rounded-xl p-2.5" style="background-color: var(--bg-subtle);">
+                      <div class="text-[10px]" style="color: var(--text-secondary);">น้ำแข็ง / เวลาตี</div>
+                      <div id="ratioOutIce" class="text-sm font-extrabold font-mono-num">110g • 30s</div>
+                    </div>
+                  </div>
+                  <p id="ratioOutTip" class="text-[11px] rounded-xl px-3 py-2" style="background-color: var(--matcha-soft); color: var(--text-primary);"></p>
+                </div>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button id="btnBrewFromRatio" type="button" class="flex-1 py-2.5 px-4 rounded-xl matcha-gradient text-white text-xs font-bold hover:opacity-95 transition">🍵 บันทึกชงตามสัดส่วนนี้เลย</button>
+                <button id="btnTimerFromRatio" type="button" class="py-2.5 px-4 rounded-xl surface-card text-xs font-bold hover:opacity-85 transition">⏱ ตั้งเวลาตีชา</button>
+              </div>
+            </div>
           </div>
 
           <!-- Sub-tab 3A: Recipes -->
@@ -830,36 +911,90 @@
           </div>
         </section>
 
-        <!-- ==================== TAB 5: WISHLIST ==================== -->
+        <!-- ==================== TAB 5: WISHLIST & JAPANESE ENCYCLOPEDIA ==================== -->
         <section id="tab-wishlist" class="tab-panel hidden space-y-5">
-          <div class="surface-card rounded-2xl p-5 space-y-4">
-            <div>
-              <h2 class="text-sm font-extrabold">ลิสต์อยากลอง &amp; เลือกรุ่นย่อยทีหลัง (Matcha Wishlist)</h2>
-              <p class="text-xs" style="color: var(--text-secondary);">แค่ระบุยี่ห้อที่เล็งไว้ก่อน — ปรับรุ่นย่อย น้ำหนักกรัม และราคาเทียบค่าเฉลี่ยพอร์ตบนการ์ดได้ทันที</p>
-            </div>
-            <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 text-xs">
-              <select id="wlBrandSelect" class="sm:col-span-3 input-clean rounded-xl px-3 py-2 font-semibold">
-                <option value="Marukyu Koyamaen">Marukyu Koyamaen (8 รุ่น)</option>
-                <option value="Yamamasa Koyamaen">Yamamasa Koyamaen (7 รุ่น)</option>
-                <option value="Ippodo Tea">Ippodo Tea (6 รุ่น)</option>
-                <option value="Hoshino Seichaen">Hoshino Seichaen (5 รุ่น)</option>
-                <option value="Kanbayashi Shunsho">Kanbayashi Shunsho (4 รุ่น)</option>
-                <option value="__custom__">อื่นๆ (พิมพ์ชื่อยี่ห้อเอง)</option>
-              </select>
-              <input id="wlName" type="text" placeholder="พิมพ์ชื่อยี่ห้อเอง..." class="hidden sm:col-span-3 input-clean rounded-xl px-3 py-2" />
-              <select id="wlChannelSelect" class="sm:col-span-2 input-clean rounded-xl px-3 py-2 font-semibold">
-                <option value="Shopee">Shopee</option>
-                <option value="TikTok Shop">TikTok Shop</option>
-                <option value="Japan">Japan</option>
-                <option value="Other">Other</option>
-              </select>
-              <input id="wlGrams" type="number" step="5" min="1" value="40" placeholder="กรัม (g)" class="sm:col-span-1 input-clean rounded-xl px-2.5 py-2 font-mono-num" title="น้ำหนัก (กรัม)" />
-              <input id="wlTargetPerG" type="number" step="1" placeholder="ราคา (บาท)" class="sm:col-span-2 input-clean rounded-xl px-3 py-2 font-mono-num" />
-              <input id="wlUrl" type="url" placeholder="ลิงก์ร้าน https://..." class="sm:col-span-2 input-clean rounded-xl px-3 py-2" />
-              <button id="btnAddWishlist" type="button" class="sm:col-span-2 py-2 px-3 rounded-xl matcha-gradient text-white font-bold hover:opacity-95 transition">+ เพิ่มยี่ห้อ</button>
-            </div>
+          <!-- Sub-tabs inside Wishlist/Encyclopedia -->
+          <div class="surface-card rounded-2xl p-1.5 inline-flex flex-wrap gap-1">
+            <button type="button" data-wl-subtab="my-wishlist" class="wl-subtab-btn subtab-btn active">❤️ ลิสต์อยากลองของฉัน</button>
+            <button type="button" data-wl-subtab="encyclopedia" class="wl-subtab-btn subtab-btn">📚 สารานุกรมมัทฉะญี่ปุ่น (52 รุ่น)</button>
           </div>
-          <div id="wishlistGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5"></div>
+
+          <!-- Sub-tab 5A: Personal Wishlist -->
+          <div id="wl-subtab-my-wishlist" class="wl-subtab-panel space-y-5">
+            <div class="surface-card rounded-2xl p-5 space-y-4">
+              <div>
+                <h2 class="text-sm font-extrabold">ลิสต์อยากลอง &amp; เลือกรุ่นย่อยทีหลัง (Matcha Wishlist)</h2>
+                <p class="text-xs" style="color: var(--text-secondary);">แค่ระบุยี่ห้อที่เล็งไว้ก่อน — ปรับรุ่นย่อย น้ำหนักกรัม และราคาเทียบค่าเฉลี่ยพอร์ตบนการ์ดได้ทันที</p>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 text-xs">
+                <select id="wlBrandSelect" class="sm:col-span-3 input-clean rounded-xl px-3 py-2 font-semibold">
+                  <option value="Marukyu Koyamaen">Marukyu Koyamaen (8 รุ่น)</option>
+                  <option value="Yamamasa Koyamaen">Yamamasa Koyamaen (7 รุ่น)</option>
+                  <option value="Ippodo Tea">Ippodo Tea (6 รุ่น)</option>
+                  <option value="Horii Shichimeien">Horii Shichimeien (6 รุ่น)</option>
+                  <option value="Nakamura Tokichi">Nakamura Tokichi (6 รุ่น)</option>
+                  <option value="Hoshino Seichaen">Hoshino Seichaen (5 รุ่น)</option>
+                  <option value="Tsujiri / Tsujirihei">Tsujiri / Tsujirihei (5 รุ่น)</option>
+                  <option value="Yame & Artisan Picks">Yame &amp; Artisan Picks (5 รุ่น)</option>
+                  <option value="Kanbayashi Shunsho">Kanbayashi Shunsho (4 รุ่น)</option>
+                  <option value="__custom__">อื่นๆ (พิมพ์ชื่อยี่ห้อเอง)</option>
+                </select>
+                <input id="wlName" type="text" placeholder="พิมพ์ชื่อยี่ห้อเอง..." class="hidden sm:col-span-3 input-clean rounded-xl px-3 py-2" />
+                <select id="wlChannelSelect" class="sm:col-span-2 input-clean rounded-xl px-3 py-2 font-semibold">
+                  <option value="Shopee">Shopee</option>
+                  <option value="TikTok Shop">TikTok Shop</option>
+                  <option value="Japan">Japan</option>
+                  <option value="Other">Other</option>
+                </select>
+                <input id="wlGrams" type="number" step="5" min="1" value="40" placeholder="กรัม (g)" class="sm:col-span-1 input-clean rounded-xl px-2.5 py-2 font-mono-num" title="น้ำหนัก (กรัม)" />
+                <input id="wlTargetPerG" type="number" step="1" placeholder="ราคา (บาท)" class="sm:col-span-2 input-clean rounded-xl px-3 py-2 font-mono-num" />
+                <input id="wlUrl" type="url" placeholder="ลิงก์ร้าน https://..." class="sm:col-span-2 input-clean rounded-xl px-3 py-2" />
+                <button id="btnAddWishlist" type="button" class="sm:col-span-2 py-2 px-3 rounded-xl matcha-gradient text-white font-bold hover:opacity-95 transition">+ เพิ่มยี่ห้อ</button>
+              </div>
+            </div>
+            <div id="wishlistGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5"></div>
+          </div>
+
+          <!-- Sub-tab 5B: Searchable Japanese Matcha Encyclopedia (52 Models) -->
+          <div id="wl-subtab-encyclopedia" class="wl-subtab-panel hidden space-y-4">
+            <div class="surface-card rounded-2xl p-5 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 class="text-sm font-extrabold">สารานุกรมมัทฉะญี่ปุ่น &amp; รุ่นยอดนิยม (9 แบรนด์ • 52 รุ่น)</h2>
+                  <p class="text-xs" style="color: var(--text-secondary);">ค้นหาตามชื่อรุ่น แหล่งปลูก ระดับชา หรือโทนรสชาติ — กดใส่ Wishlist หรือเพิ่มเข้าคลังได้ทันที</p>
+                </div>
+                <span id="encCountBadge" class="text-[11px] font-mono-num font-bold px-2.5 py-1 rounded-full badge-emerald">52 รุ่น</span>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 text-xs">
+                <input id="encSearchInput" type="text" placeholder="ค้นหา เช่น Wako, Sayaka, Narino, ถั่ว, ลาเต้..." class="sm:col-span-4 input-clean rounded-xl px-3.5 py-2" />
+                <select id="encBrandFilter" class="sm:col-span-3 input-clean rounded-xl px-3 py-2 font-semibold">
+                  <option value="ALL">ทุกแบรนด์ (9 แบรนด์)</option>
+                </select>
+                <select id="encOriginFilter" class="sm:col-span-1 input-clean rounded-xl px-2 py-2 font-semibold">
+                  <option value="ALL">ทุกแหล่ง</option>
+                  <option value="Uji">Uji</option>
+                  <option value="Yame">Yame</option>
+                </select>
+                <select id="encTierFilter" class="sm:col-span-2 input-clean rounded-xl px-2.5 py-2 font-semibold">
+                  <option value="ALL">ทุก Tier</option>
+                  <option value="Daily Driver">Daily Driver</option>
+                  <option value="Mid-Premium">Mid-Premium</option>
+                  <option value="Tasting / Special">Tasting / Special</option>
+                </select>
+                <select id="encFlavorFilter" class="sm:col-span-2 input-clean rounded-xl px-2.5 py-2 font-semibold">
+                  <option value="ALL">ทุกโทนรส</option>
+                  <option value="nutty">🥜 ถั่ว / นัตตี้</option>
+                  <option value="umami">🌿 อูมามิ</option>
+                  <option value="sweet">🍯 หวานละมุน</option>
+                  <option value="creamy">🥛 ครีมมี่นุ่ม</option>
+                  <option value="bold">🔥 เข้มข้น</option>
+                  <option value="latte">🧊 เหมาะลาเต้</option>
+                  <option value="refreshing">✨ สดชื่น</option>
+                </select>
+              </div>
+            </div>
+            <div id="encyclopediaGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5"></div>
+          </div>
         </section>
 
         <!-- ==================== TAB 6: STRATEGY & SETTINGS ==================== -->
@@ -1224,6 +1359,112 @@ create policy "allow_room_sync" on public.eve_matcha_sync
         <button id="btnConfirmCancel" type="button" class="px-4 py-2 rounded-xl surface-card text-xs font-bold">ยกเลิก</button>
         <button id="btnConfirmOk" type="button" class="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold">ยืนยัน</button>
       </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: RESTOCK LOT & PRICE HISTORY ==================== -->
+  <div id="restockModal" role="dialog" aria-modal="true" aria-labelledby="restockModalTitle" class="fixed inset-0 z-50 hidden bg-black/55 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="surface-card rounded-3xl w-full max-w-md max-h-[90vh] overflow-y-auto p-5 sm:p-6 space-y-4">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <h3 id="restockModalTitle" class="text-base font-extrabold">📦 เติมสต็อก (Restock ล็อตใหม่)</h3>
+          <p id="restockSubtitle" class="text-xs mt-0.5" style="color: var(--text-secondary);"></p>
+        </div>
+        <button id="btnCloseRestockModal" type="button" class="p-1.5 rounded-lg hover:bg-black/5" aria-label="ปิด"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <input id="restockMatchaId" type="hidden" />
+      <div class="grid grid-cols-2 gap-3 text-xs">
+        <div>
+          <label class="block font-semibold mb-1">น้ำหนักที่ซื้อเพิ่ม (กรัม) *</label>
+          <input id="rsAddGrams" type="number" step="5" min="1" value="40" class="input-clean w-full rounded-xl px-3 py-2 font-mono-num font-bold" />
+        </div>
+        <div>
+          <label class="block font-semibold mb-1">ยอดจ่ายสุทธิรอบนี้ (บาท) *</label>
+          <input id="rsAddPaid" type="number" step="0.01" min="0" value="350" class="input-clean w-full rounded-xl px-3 py-2 font-mono-num font-bold" />
+        </div>
+        <div>
+          <label class="block font-semibold mb-1">ช่องทางซื้อ</label>
+          <select id="rsChannel" class="input-clean w-full rounded-xl px-3 py-2">
+            <option value="Shopee">Shopee</option>
+            <option value="TikTok Shop">TikTok Shop</option>
+            <option value="Japan">Japan</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+        <div>
+          <label class="block font-semibold mb-1">BBF ล็อตใหม่</label>
+          <input id="rsBbf" type="date" class="input-clean w-full rounded-xl px-3 py-2 font-mono-num" />
+        </div>
+        <div class="col-span-2">
+          <label class="block font-semibold mb-1">หมายเหตุ (เช่น โค้ดลด / ร้านที่ซื้อ)</label>
+          <input id="rsNote" type="text" placeholder="เช่น Shopee 12.12 ลดเพิ่ม 25%" class="input-clean w-full rounded-xl px-3 py-2" />
+        </div>
+      </div>
+
+      <div id="rsLiveCompare" class="rounded-xl p-3 text-xs space-y-1 font-mono-num" style="background-color: var(--bg-subtle);"></div>
+
+      <div class="flex justify-end gap-2">
+        <button id="btnCancelRestockModal" type="button" class="px-4 py-2 rounded-xl surface-card text-xs font-bold">ยกเลิก</button>
+        <button id="btnConfirmRestock" type="button" class="px-5 py-2 rounded-xl matcha-gradient text-white text-xs font-bold">ยืนยันเติมสต็อก</button>
+      </div>
+
+      <div class="border-t pt-3 space-y-2" style="border-color: var(--border-hairline);">
+        <div class="text-xs font-extrabold">ประวัติราคาซื้อแต่ละรอบ</div>
+        <div id="rsHistoryList" class="space-y-1.5 text-xs max-h-40 overflow-y-auto"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: EXPORT STUDIO (4:5 PORTFOLIO vs 9:16 IG STORY WRAPPED) ==================== -->
+  <div id="exportPosterModal" role="dialog" aria-modal="true" aria-labelledby="exportPosterTitle" class="fixed inset-0 z-50 hidden bg-black/55 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="surface-card rounded-3xl w-full max-w-md p-5 sm:p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 id="exportPosterTitle" class="text-base font-extrabold">📸 ส่งออกภาพสวยๆ สำหรับแชร์</h3>
+        <button id="btnCloseExportModal" type="button" class="p-1.5 rounded-lg hover:bg-black/5" aria-label="ปิด"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="space-y-2.5 text-xs">
+        <button id="btnDownloadWrappedStory" type="button" class="w-full p-4 rounded-2xl matcha-gradient text-white text-left hover:opacity-95 transition space-y-1">
+          <div class="flex items-center justify-between">
+            <span class="text-sm font-extrabold">✨ IG Story "Matcha Wrapped" (9:16)</span>
+            <span class="text-[10px] font-mono-num px-2 py-0.5 rounded-full bg-white/20">1080×1920</span>
+          </div>
+          <p class="text-[11px] opacity-90">การ์ดแนวตั้งสวยระดับ Pinterest โชว์ยอดชง, เงินประหยัด, Streak วันติด, แบรนด์อันดับ 1 &amp; ปฏิทิน Heatmap</p>
+        </button>
+        <button id="btnDownloadPortfolioCard" type="button" class="w-full p-4 rounded-2xl surface-card text-left hover:opacity-90 transition space-y-1">
+          <div class="flex items-center justify-between">
+            <span class="text-sm font-extrabold">🍵 Portfolio Summary Card (4:5)</span>
+            <span class="text-[10px] font-mono-num px-2 py-0.5 rounded-full badge-emerald">1080×1350</span>
+          </div>
+          <p class="text-[11px]" style="color: var(--text-secondary);">การ์ดสรุปพอร์ตคลังมัทฉะ มูลค่ารวม ต้นทุนต่อแก้ว และสัดส่วน 3 Tier</p>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: iPHONE / ANDROID PWA INSTALL GUIDE ==================== -->
+  <div id="installGuideModal" role="dialog" aria-modal="true" aria-labelledby="installGuideTitle" class="fixed inset-0 z-50 hidden bg-black/55 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="surface-card rounded-3xl w-full max-w-md p-5 sm:p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 id="installGuideTitle" class="text-base font-extrabold">📲 เพิ่มเป็นแอปบนหน้าจอมือถือ</h3>
+        <button id="btnCloseInstallGuide" type="button" class="p-1.5 rounded-lg hover:bg-black/5" aria-label="ปิด"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="space-y-3 text-xs">
+        <div class="rounded-2xl p-3.5 space-y-2" style="background-color: var(--bg-subtle);">
+          <div class="font-extrabold text-sm">🍎 สำหรับ iPhone / iPad (Safari)</div>
+          <ol class="space-y-1.5 list-decimal list-inside">
+            <li>เปิดเว็บนี้ด้วยเบราว์เซอร์ <strong>Safari</strong></li>
+            <li>แตะปุ่ม <strong>แชร์ (Share ⬆️)</strong> ด้านล่างหน้าจอ</li>
+            <li>เลื่อนลงแล้วเลือก <strong>เพิ่มไปยังหน้าจอโฮม (Add to Home Screen)</strong></li>
+            <li>แตะ <strong>เพิ่ม (Add)</strong> — ไอคอน Matcha จะขึ้นเหมือนแอปจริงและเปิดใช้แบบ Offline ได้!</li>
+          </ol>
+        </div>
+        <div class="rounded-2xl p-3.5 space-y-2" style="background-color: var(--bg-subtle);">
+          <div class="font-extrabold text-sm">🤖 สำหรับ Android (Chrome)</div>
+          <p style="color: var(--text-secondary);">แตะเมนูจุด 3 จุดมุมขวาบน แล้วเลือก <strong>ติดตั้งแอป (Install app)</strong> หรือกดปุ่มด้านล่างถ้าเบราว์เซอร์รองรับ</p>
+          <button id="btnNativePwaInstall" type="button" class="hidden w-full py-2 rounded-xl matcha-gradient text-white font-bold">⬇️ ติดตั้งแอปทันที</button>
+        </div>
+      </div>
+      <button id="btnCloseInstallGuideBottom" type="button" class="w-full py-2.5 rounded-xl surface-card text-xs font-bold">เข้าใจแล้ว</button>
     </div>
   </div>
 

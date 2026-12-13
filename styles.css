@@ -187,11 +187,14 @@ html.dark .input-clean,
   color: #FFFFFF;
 }
 
-.mood-btn.active {
+.mood-btn.active,
+.ratio-size-btn.active,
+.ratio-str-btn.active,
+.ratio-base-btn.active {
   border-color: var(--matcha-mid);
   background-color: var(--matcha-soft);
   color: var(--text-primary);
-  box-shadow: 0 0 0 2px rgba(47, 93, 70, 0.18);
+  box-shadow: 0 0 0 2px rgba(47, 93, 70, 0.22);
 }
 
 .gram-chip {
