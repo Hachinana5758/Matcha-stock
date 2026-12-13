@@ -1,0 +1,393 @@
+(function (root) {
+  function safeNum(v, fb = 0) {
+    if (v === '' || v === null || v === undefined) return fb;
+    const n = Number(v);
+    return Number.isFinite(n) ? n : fb;
+  }
+
+  function escapeHtml(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function sanitizeUrl(url) {
+    const raw = String(url ?? '').trim();
+    if (!raw) return '';
+    if (typeof URL !== 'undefined') {
+      try {
+        const parsed = new URL(raw);
+        if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+          return parsed.href;
+        }
+        return '';
+      } catch (e) {
+        return '';
+      }
+    }
+    return /^https?:\/\/[^\s"'<>]+$/i.test(raw) ? raw : '';
+  }
+
+  function formatLocalIsoDate(dateObj) {
+    const d = dateObj instanceof Date ? dateObj : new Date(dateObj ?? Date.now());
+    if (Number.isNaN(d.getTime())) return '';
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  function parseLocalDate(dateStr) {
+    if (!dateStr) return null;
+    const s = String(dateStr).trim();
+    const m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (m) {
+      return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    }
+    const d = new Date(s);
+    return Number.isNaN(d.getTime()) ? null : d;
+  }
+
+  function addMonthsLocalIsoDate(months = 6, baseDate = new Date()) {
+    const d = new Date(baseDate.getFullYear(), baseDate.getMonth() + safeNum(months, 6), baseDate.getDate());
+    return formatLocalIsoDate(d);
+  }
+
+  function inferDrinkType(drinkName, category) {
+    if (category === 'pure') return 'pure';
+    if (category === 'refresh') {
+      const lower = String(drinkName || '').toLowerCase();
+      if (lower.includes('coconut') || lower.includes('มะพร้าว')) return 'coconut';
+      return 'pure';
+    }
+    const lower = String(drinkName || '').toLowerCase();
+    if (lower.includes('coconut') || lower.includes('มะพร้าว')) return 'coconut';
+    if (
+      lower.includes('usucha') ||
+      lower.includes('koicha') ||
+      lower.includes('ชงใส') ||
+      lower.includes('ชงข้น') ||
+      lower.includes('pure') ||
+      lower.includes('tonic') ||
+      lower.includes('yuzu')
+    ) {
+      return 'pure';
+    }
+    return 'latte';
+  }
+
+  function calcBrewCupCost(perGram, usedGrams, drinkType, settings) {
+    const cfg = settings || {};
+    const pg = Math.max(0, safeNum(perGram, 0));
+    const used = Math.max(0, safeNum(usedGrams, 0));
+    const powderCost = pg * used;
+    const type = String(drinkType || 'latte').toLowerCase();
+    let addon = 0;
+    if (type === 'coconut') {
+      addon = Math.max(0, safeNum(cfg.coconutCostThb, 15.50));
+    } else if (type === 'pure' || type === 'usucha' || type === 'koicha') {
+      addon = 0;
+    } else {
+      addon = Math.max(0, safeNum(cfg.milkCostThb, 12.06));
+    }
+    return Number((powderCost + addon).toFixed(2));
+  }
+
+  function calcPortfolioMetrics(items, settings) {
+    const list = Array.isArray(items) ? items : [];
+    const cfg = settings || {};
+    const gramsPerCup = Math.max(0.5, safeNum(cfg.gramsPerCup, 4));
+    const milkCost = Math.max(0, safeNum(cfg.milkCostThb, 12.06));
+    const coconutCost = Math.max(0, safeNum(cfg.coconutCostThb, 15.50));
+    const cafeMin = Math.max(0, safeNum(cfg.cafeMinThb, 130));
+    const cafeMax = Math.max(cafeMin, safeNum(cfg.cafeMaxThb, 180));
+
+    let totalGrams = 0;
+    let totalInitialGrams = 0;
+    let totalPaid = 0;
+    let openCount = 0;
+    const tiers = {
+      'Daily Driver': { grams: 0, brands: [] },
+      'Mid-Premium': { grams: 0, brands: [] },
+      'Tasting / Special': { grams: 0, brands: [] }
+    };
+
+    list.forEach((m) => {
+      const g = Math.max(0, safeNum(m.grams, 0));
+      const initG = Math.max(g, safeNum(m.initialGrams, g));
+      const paid = Math.max(0, safeNum(m.paidThb, 0));
+      totalGrams += g;
+      totalInitialGrams += initG;
+      totalPaid += paid;
+      if (m.status === 'opened' && g > 0) openCount++;
+      const tierKey = tiers[m.tier] ? m.tier : 'Daily Driver';
+      tiers[tierKey].grams += g;
+      tiers[tierKey].brands.push(m.name);
+    });
+
+    const avgPerGram = totalInitialGrams > 0 ? totalPaid / totalInitialGrams : 0;
+    const usuchaCost = avgPerGram * gramsPerCup;
+    const latteCost = usuchaCost + milkCost;
+    const coconutCostCup = usuchaCost + coconutCost;
+    const estCups = totalGrams / gramsPerCup;
+    const saveMin = Math.max(0, cafeMin - coconutCostCup);
+    const saveMax = Math.max(0, cafeMax - latteCost);
+
+    const totalBrewedGrams = Math.max(0, totalInitialGrams - totalGrams);
+    return {
+      brandCount: list.length,
+      totalInitialGrams: Number(totalInitialGrams.toFixed(2)),
+      totalBrewedGrams: Number(totalBrewedGrams.toFixed(2)),
+      totalGrams: Number(totalGrams.toFixed(2)),
+      totalPaid: Number(totalPaid.toFixed(2)),
+      avgPerGram: Number(avgPerGram.toFixed(4)),
+      estCups: Number(estCups.toFixed(1)),
+      usuchaCost: Number(usuchaCost.toFixed(2)),
+      latteCost: Number(latteCost.toFixed(2)),
+      coconutCost: Number(coconutCostCup.toFixed(2)),
+      saveMin: Math.round(saveMin),
+      saveMax: Math.round(saveMax),
+      openCount,
+      tiers
+    };
+  }
+
+  function calcDealEvaluation(input, portfolioAvgPerGram, settings) {
+    const inp = input || {};
+    const listPrice = Math.max(0, safeNum(inp.listPrice, 0));
+    const discount = Math.max(0, safeNum(inp.discountThb, 0));
+    const cashback = Math.max(0, safeNum(inp.cashbackThb, 0));
+    const shipping = Math.max(0, safeNum(inp.shippingThb, 0));
+    const grams = Math.max(0, safeNum(inp.grams, 0)) + Math.max(0, safeNum(inp.freeGrams, 0));
+    const netPrice = Math.max(0, listPrice - discount - cashback + shipping);
+    const perGram = grams > 0 ? netPrice / grams : 0;
+    const avg = Math.max(0, safeNum(portfolioAvgPerGram, 10.10));
+    const diff = perGram - avg;
+    const gCup = Math.max(0.5, safeNum(settings?.gramsPerCup, 4));
+    const usucha = perGram * gCup;
+    const latte = usucha + Math.max(0, safeNum(settings?.milkCostThb, 12.06));
+    const coconut = usucha + Math.max(0, safeNum(settings?.coconutCostThb, 15.50));
+    let verdict = 'ราคาปกติ';
+    if (grams <= 0) verdict = 'กรอกน้ำหนัก';
+    else if (perGram <= avg * 0.9) verdict = 'คุ้มมาก! น่ากด';
+    else if (perGram <= avg * 1.05) verdict = 'คุ้มค่า';
+    else verdict = 'สูงกว่าค่าเฉลี่ยพอร์ต';
+    return {
+      netPrice: Number(netPrice.toFixed(2)),
+      totalGrams: grams,
+      perGram: Number(perGram.toFixed(2)),
+      diffVsAvg: Number(diff.toFixed(2)),
+      usucha: Number(usucha.toFixed(2)),
+      latte: Number(latte.toFixed(2)),
+      coconut: Number(coconut.toFixed(2)),
+      verdict
+    };
+  }
+
+  function deductBrewGrams(currentGrams, usedGrams) {
+    const rem = Math.max(0, safeNum(currentGrams, 0) - Math.max(0, safeNum(usedGrams, 0)));
+    return Number(rem.toFixed(2));
+  }
+
+  function restoreBrewGrams(currentGrams, initialGrams, restoredGrams) {
+    const cur = Math.max(0, safeNum(currentGrams, 0));
+    const add = Math.max(0, safeNum(restoredGrams, 0));
+    const initG = Math.max(0, safeNum(initialGrams, 0));
+    const next = initG > 0 ? Math.min(initG, cur + add) : (cur + add);
+    return Number(next.toFixed(2));
+  }
+
+  function calcTastingOverallScore(tasting) {
+    if (!tasting || typeof tasting !== 'object') return null;
+    const aroma = Math.max(0, Math.min(5, safeNum(tasting.aroma, 0)));
+    const umami = Math.max(0, Math.min(5, safeNum(tasting.umami, 0)));
+    const sweetness = Math.max(0, Math.min(5, safeNum(tasting.sweetness, 0)));
+    const bitterness = Math.max(0, Math.min(5, safeNum(tasting.bitterness, 0)));
+    const aftertaste = Math.max(0, Math.min(5, safeNum(tasting.aftertaste, 0)));
+    if (aroma === 0 && umami === 0 && sweetness === 0 && bitterness === 0 && aftertaste === 0) {
+      return null;
+    }
+    const smoothness = Math.max(0, 5 - bitterness);
+    const avg = (aroma + umami + sweetness + smoothness + aftertaste) / 5;
+    return Number(avg.toFixed(2));
+  }
+
+  function normalizeInventoryItem(item) {
+    const raw = item && typeof item === 'object' ? item : {};
+    const grams = Math.max(0, safeNum(raw.grams, 0));
+    const initialGrams = Math.max(grams, safeNum(raw.initialGrams, grams));
+    const paidThb = Math.max(0, safeNum(raw.paidThb, 0));
+    const t = raw.tasting && typeof raw.tasting === 'object' ? raw.tasting : {};
+    return {
+      ...raw,
+      id: raw.id || 'm_' + Date.now(),
+      name: String(raw.name || 'Matcha').trim(),
+      tier: ['Daily Driver', 'Mid-Premium', 'Tasting / Special'].includes(raw.tier) ? raw.tier : 'Daily Driver',
+      origin: raw.origin || 'Blend/Other',
+      channel: raw.channel || 'Shopee',
+      grams: Number(grams.toFixed(2)),
+      initialGrams: Number(initialGrams.toFixed(2)),
+      paidThb: Number(paidThb.toFixed(2)),
+      bbf: raw.bbf || '',
+      status: grams <= 0 ? 'empty' : (['freezer', 'sealed', 'opened', 'empty'].includes(raw.status) ? raw.status : 'sealed'),
+      openedAt: raw.openedAt || null,
+      note: String(raw.note || ''),
+      tasting: {
+        aroma: safeNum(t.aroma, 0),
+        umami: safeNum(t.umami, 0),
+        sweetness: safeNum(t.sweetness, 0),
+        bitterness: safeNum(t.bitterness, 0),
+        aftertaste: safeNum(t.aftertaste, 0),
+        bestDrink: t.bestDrink || 'Matcha Latte',
+        note: String(t.note || '')
+      }
+    };
+  }
+
+  function migrateMatchaBackup(parsed) {
+    if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.inventory)) {
+      throw new Error('Invalid Matcha backup format: missing inventory array');
+    }
+    return {
+      schemaVersion: safeNum(parsed._meta?.schemaVersion, 1),
+      inventory: parsed.inventory.map(normalizeInventoryItem),
+      recipes: Array.isArray(parsed.recipes) ? parsed.recipes : null,
+      settings: parsed.settings && typeof parsed.settings === 'object' ? parsed.settings : null,
+      brewLogs: Array.isArray(parsed.brewLogs) ? parsed.brewLogs : [],
+      notes: Array.isArray(parsed.notes) ? parsed.notes : null,
+      favorites: parsed.favorites && typeof parsed.favorites === 'object' ? parsed.favorites : null,
+      wishlist: Array.isArray(parsed.wishlist) ? parsed.wishlist : null,
+      photos: Array.isArray(parsed.photos) ? parsed.photos : null
+    };
+  }
+
+  function calcDailyCaffeine(todayGrams, capMg = 300, cutoffHour = 15, currentHour = 12) {
+    const g = Math.max(0, safeNum(todayGrams, 0));
+    const cap = Math.max(50, safeNum(capMg, 300));
+    const caffeineMg = Math.round(g * 32);
+    const theanineMg = Math.round(g * 20);
+    const pct = Math.min(100, Math.round((caffeineMg / cap) * 100));
+    let status = 'safe';
+    let label = '🟢 ชงได้สบาย';
+    if (caffeineMg >= cap) {
+      status = 'over';
+      label = '🔴 ถึงเพดานคาเฟอีนวันนี้แล้ว';
+    } else if (currentHour >= safeNum(cutoffHour, 15)) {
+      status = 'late';
+      label = '🟡 เลยเวลาแนะนำ (ระวังนอนหลับยาก)';
+    } else if (caffeineMg >= cap * 0.75) {
+      status = 'near';
+      label = '🟡 ใกล้เพดานวันนี้';
+    }
+    return { caffeineMg, theanineMg, capMg: cap, pct, status, label };
+  }
+
+  const MATCHA_BRAND_CATALOG = {
+    'Marukyu Koyamaen': {
+      origin: 'Uji',
+      models: [
+        { name: 'Wakatake', tier: 'Daily Driver', grams: 100, profile: 'เข้มข้น คุ้มสุด เหมาะชงลาเต้ประจำวัน & ทำขนม' },
+        { name: 'Aoarashi', tier: 'Daily Driver', grams: 40, profile: 'สดชื่น ดื่มง่าย รุ่นฮิตสำหรับลาเต้ & Usucha' },
+        { name: 'Isuzu', tier: 'Mid-Premium', grams: 40, profile: 'นุ่มนวล โปร่ง ชงใสหรือลาเต้เบาสบาย' },
+        { name: 'Chigi no Shiro', tier: 'Mid-Premium', grams: 40, profile: 'หอมละมุน ขมน้อยกว่า Aoarashi/Isuzu ฟองเนียน' },
+        { name: 'Yugen', tier: 'Mid-Premium', grams: 40, profile: 'สมดุล อูมามิโปร่ง หอมใบชาชัด' },
+        { name: 'Wako', tier: 'Tasting / Special', grams: 40, profile: 'นุ่มนวล หวานปลายลิ้น มีโน้ตโกโก้เบาๆ' },
+        { name: 'Kinrin', tier: 'Tasting / Special', grams: 20, profile: 'ครีมมี่ เข้มข้น Earthy ชงได้ทั้ง Usucha & Koicha' },
+        { name: 'Unkaku', tier: 'Tasting / Special', grams: 40, profile: 'เนียนนุ่ม อูมามิลึก เกรดพิธีการสำหรับ Koicha & Usucha' }
+      ]
+    },
+    'Yamamasa Koyamaen': {
+      origin: 'Uji',
+      models: [
+        { name: 'Matsukaze', tier: 'Daily Driver', grams: 30, profile: 'สะอาด สมดุล บอดี้ชัด สู้รสนมในลาเต้เย็นได้ดี' },
+        { name: 'Samidori', tier: 'Daily Driver', grams: 30, profile: 'สดชื่น ครีมมี่ หวานปลาย ดื่มง่ายทั้งน้ำและนม' },
+        { name: 'Yomo no Kaori', tier: 'Mid-Premium', grams: 30, profile: 'กลิ่นหอมฟุ้ง หวานละมุน อูมามินุ่ม เด่นมากเมื่อชงใส' },
+        { name: 'Ogurayama', tier: 'Mid-Premium', grams: 30, profile: 'เข้มข้น ละเมียดละไม ชงใส Usucha ระดับพรีเมียม' },
+        { name: 'Shikibu no Mukashi', tier: 'Tasting / Special', grams: 30, profile: 'ลึกซึ้ง สง่างาม เกรดพิธีการสำหรับสายจริงจัง' },
+        { name: 'Senjin no Mukashi', tier: 'Tasting / Special', grams: 30, profile: 'ซับซ้อน นุ่มลึก สำหรับโอกาสพิเศษ' },
+        { name: 'Tennouzan', tier: 'Tasting / Special', grams: 30, profile: 'เกรดพิธีการชั้นสูงของ Yamamasa' }
+      ]
+    },
+    'Ippodo Tea': {
+      origin: 'Uji',
+      models: [
+        { name: 'Wakaki', tier: 'Daily Driver', grams: 20, profile: 'เบา สดชื่น ติดขมสะอาด ตัดความมันของนมได้ดี' },
+        { name: 'Hatsu', tier: 'Daily Driver', grams: 20, profile: 'ดื่มง่าย สบายๆ ประจำวัน' },
+        { name: 'Ikuyo', tier: 'Daily Driver', grams: 30, profile: 'สมดุล หอมอูมามิ รุ่นแนะนำอันดับหนึ่งสำหรับลาเต้' },
+        { name: 'Sayaka', tier: 'Mid-Premium', grams: 40, profile: 'นุ่ม เข้ม อูมามิหวาน ขมน้อยมาก เหมาะทั้งชงใสและลาเต้' },
+        { name: 'Shoin', tier: 'Tasting / Special', grams: 20, profile: 'นุ่มละเมียด กลิ่นหอมลึก อาฟเตอร์เทสต์สะอาด' },
+        { name: 'Ummon', tier: 'Tasting / Special', grams: 20, profile: 'อูมามิเข้มข้นที่สุดของ Ippodo นุ่มลึกยาวนาน' }
+      ]
+    },
+    'Hoshino Seichaen': {
+      origin: 'Yame',
+      models: [
+        { name: 'Yame no Hana', tier: 'Daily Driver', grams: 40, profile: 'หอมนัตตี้สไตล์ Yame ชงลาเต้หรือ Usucha ง่าย' },
+        { name: 'Yame no Tsuyu', tier: 'Mid-Premium', grams: 40, profile: 'หวานมันโทนถั่ว อูมามินุ่มละมุน' },
+        { name: 'Hoshi no Tsuyu', tier: 'Mid-Premium', grams: 40, profile: 'หอมลึก อูมามิชัด เอกลักษณ์ Yame แท้' },
+        { name: 'Ike no Shiro', tier: 'Tasting / Special', grams: 40, profile: 'หอมละมุน เข้มข้น ซับซ้อน' },
+        { name: 'Seiju', tier: 'Tasting / Special', grams: 20, profile: 'เกรดพิธีการระดับสูงของ Hoshino' }
+      ]
+    },
+    'Kanbayashi Shunsho': {
+      origin: 'Uji',
+      models: [
+        { name: 'Ayano', tier: 'Mid-Premium', grams: 40, profile: 'หอมนุ่ม กลมกล่อม ดื่มง่าย' },
+        { name: 'Hatsumukashi', tier: 'Mid-Premium', grams: 40, profile: 'สมดุล ชงใส Usucha สะอาด' },
+        { name: 'Biwa no Shiro', tier: 'Tasting / Special', grams: 40, profile: 'อูมามิหวาน นุ่มลึก' },
+        { name: 'Zuiho', tier: 'Tasting / Special', grams: 40, profile: 'เกรดพิธีการชั้นสูง' }
+      ]
+    }
+  };
+
+  function calcTinFreshness(item, nowMs = Date.now()) {
+    if (!item) return { code: 'unknown', label: '—', daysLeft: 0 };
+    if (safeNum(item.grams, 0) <= 0 || item.status === 'empty') {
+      return { code: 'empty', label: '⚪ หมดแล้ว', daysLeft: 0 };
+    }
+    if (item.status === 'freezer') {
+      const baseDate = item.bbf ? parseLocalDate(item.bbf) : new Date(nowMs);
+      const extMs = !baseDate || Number.isNaN(baseDate.getTime()) ? nowMs + 365 * 86400000 : baseDate.getTime() + 365 * 86400000;
+      const daysLeft = Math.max(0, Math.ceil((extMs - nowMs) / 86400000));
+      return { code: 'freezer', label: `🧊 ช่องฟรีซ (เก็บได้ 1 ปี • เหลือ ~${daysLeft} วัน)`, daysLeft };
+    }
+    if (item.status === 'opened') {
+      const openedMs = item.openedAt ? new Date(item.openedAt).getTime() : nowMs;
+      const elapsed = Number.isNaN(openedMs) ? 0 : Math.max(0, Math.floor((nowMs - openedMs) / 86400000));
+      const daysLeft = Math.max(0, 60 - elapsed);
+      if (elapsed <= 30) return { code: 'fresh', label: `🟢 เปิดแล้ว ${elapsed} วัน (สดมาก • แช่ตู้เย็นได้ 1–2 ด.)`, daysLeft };
+      if (elapsed <= 60) return { code: 'drink_soon', label: `🟡 เปิดแล้ว ${elapsed} วัน (เหลือ ${daysLeft} วันครบ 2 ด.)`, daysLeft };
+      return { code: 'past_peak', label: `🔴 เปิดเกิน 2 เดือนแล้ว (${elapsed} วัน)`, daysLeft: 0 };
+    }
+    return { code: 'sealed', label: '❄️ ยังไม่เปิด (ตู้เย็นธรรมดา)', daysLeft: 0 };
+  }
+
+  const engine = {
+    safeNum,
+    escapeHtml,
+    sanitizeUrl,
+    formatLocalIsoDate,
+    parseLocalDate,
+    addMonthsLocalIsoDate,
+    inferDrinkType,
+    calcBrewCupCost,
+    MATCHA_BRAND_CATALOG,
+    calcPortfolioMetrics,
+    calcDealEvaluation,
+    deductBrewGrams,
+    restoreBrewGrams,
+    calcTastingOverallScore,
+    normalizeInventoryItem,
+    calcDailyCaffeine,
+    calcTinFreshness,
+    migrateMatchaBackup
+  };
+
+  root.EVE_MATCHA_ENGINE = engine;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = engine;
+  }
+})(typeof window !== 'undefined' ? window : globalThis);

@@ -3,15 +3,20 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
-const match = html.match(/<script id="eve-matcha-engine">([\s\S]*?)<\/script>/);
-assert.ok(match && match[1], 'Missing <script id="eve-matcha-engine">');
-
-const sandbox = { window: {}, globalThis: {} };
-sandbox.window = sandbox;
-sandbox.globalThis = sandbox;
-vm.runInNewContext(match[1], sandbox);
-const E = sandbox.EVE_MATCHA_ENGINE;
+let E;
+const enginePath = path.join(__dirname, 'src', 'engine.js');
+if (fs.existsSync(enginePath)) {
+  E = require(enginePath);
+} else {
+  const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  const match = html.match(/<script id="eve-matcha-engine">([\s\S]*?)<\/script>/);
+  assert.ok(match && match[1], 'Missing src/engine.js or <script id="eve-matcha-engine">');
+  const sandbox = { window: {}, globalThis: {} };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  vm.runInNewContext(match[1], sandbox);
+  E = sandbox.EVE_MATCHA_ENGINE;
+}
 
 const ITEMS = [
   { name: 'Peace Matcha Plus', tier: 'Daily Driver', grams: 100, initialGrams: 100, paidThb: 565.59, status: 'sealed' },
@@ -33,6 +38,7 @@ let passed = 0;
 function test(name, fn) { fn(); console.log('  ✅ PASS:', name); passed++; }
 
 console.log('\n🍵 Running EVE Matcha Master Unit Tests (matcha.test.js)\n');
+
 test('Portfolio Totals: 12 brands = 710g, ฿7,167.97, 177.5 cups, ฿10.10/g', () => {
   const m = E.calcPortfolioMetrics(ITEMS, CFG);
   assert.equal(m.brandCount, 12);
@@ -64,6 +70,22 @@ test('Brew Deduction: never goes below 0g and handles NaN cleanly', () => {
   assert.equal(E.deductBrewGrams(10, 4), 6);
   assert.equal(E.deductBrewGrams(2, 4), 0);
   assert.equal(E.deductBrewGrams(NaN, 4), 0);
+});
+
+test('Brew Undo / Restore Grams: restores accurately without exceeding initialGrams', () => {
+  assert.equal(E.restoreBrewGrams(36, 40, 4), 40);
+  assert.equal(E.restoreBrewGrams(38, 40, 4), 40);
+  assert.equal(E.restoreBrewGrams(0, 30, 3.5), 3.5);
+  assert.equal(E.restoreBrewGrams(NaN, 40, 4), 4);
+});
+
+test('Brew Cup Cost by Drink Type: Usucha (no milk), Latte (+milk), Coconut (+coconut)', () => {
+  assert.equal(E.calcBrewCupCost(10, 2, 'pure', CFG), 20);
+  assert.equal(E.calcBrewCupCost(10, 4, 'latte', CFG), 52.06);
+  assert.equal(E.calcBrewCupCost(10, 4, 'coconut', CFG), 55.50);
+  assert.equal(E.inferDrinkType('Usucha (ชงใส)', 'pure'), 'pure');
+  assert.equal(E.inferDrinkType('Coconut Matcha', 'refresh'), 'coconut');
+  assert.equal(E.inferDrinkType('Iced Matcha Latte', 'latte'), 'latte');
 });
 
 test('JSON Backup Migration: restores valid backup and rejects invalid JSON', () => {
@@ -111,6 +133,34 @@ test('Inventory Stock-In & Brewed-Out Stats: 100g in, 12g brewed → 88g remaini
   assert.equal(m.totalInitialGrams, 100);
   assert.equal(m.totalBrewedGrams, 12);
   assert.equal(m.totalGrams, 88);
+});
+
+test('Local ISO Date & Dynamic BBF (+6 months): never shifts to UTC previous day', () => {
+  const earlyMorningLocal = new Date(2026, 11, 13, 1, 30, 0); // 01:30 local time
+  assert.equal(E.formatLocalIsoDate(earlyMorningLocal), '2026-12-13');
+  assert.equal(E.addMonthsLocalIsoDate(6, earlyMorningLocal), '2027-06-13');
+});
+
+test('Tasting Overall Score: unrated returns null; lower bitterness yields higher smoothness score', () => {
+  assert.equal(E.calcTastingOverallScore({ aroma: 0, umami: 0, sweetness: 0, bitterness: 0, aftertaste: 0 }), null);
+  const smooth = E.calcTastingOverallScore({ aroma: 4, umami: 4, sweetness: 4, bitterness: 1, aftertaste: 4 });
+  const bitter = E.calcTastingOverallScore({ aroma: 4, umami: 4, sweetness: 4, bitterness: 5, aftertaste: 4 });
+  assert.equal(smooth, 4);
+  assert.equal(bitter, 3.2);
+  assert.ok(smooth > bitter);
+});
+
+test('XSS Safety: escapeHtml escapes tags/quotes & sanitizeUrl blocks javascript: URLs', () => {
+  assert.equal(E.escapeHtml('<img src=x onerror="alert(1)">'), '&lt;img src=x onerror=&quot;alert(1)&quot;&gt;');
+  assert.equal(E.sanitizeUrl('javascript:alert(1)'), '');
+  assert.equal(E.sanitizeUrl('https://shopee.co.th/matcha'), 'https://shopee.co.th/matcha');
+});
+
+test('safeNum handles empty string and null/undefined without returning 0 instead of fallback', () => {
+  assert.equal(E.safeNum('', 4), 4);
+  assert.equal(E.safeNum(null, 4), 4);
+  assert.equal(E.safeNum(undefined, 4), 4);
+  assert.equal(E.safeNum(0, 4), 0);
 });
 
 console.log(`\n📊 Summary: ${passed} passed, 0 failed\n`);
