@@ -121,67 +121,206 @@
         <!-- ==================== TAB 1: OVERVIEW ==================== -->
         <section id="tab-overview" class="tab-panel space-y-5">
           <!-- Kyoto Editorial Hero Banner -->
-          <div class="relative rounded-3xl overflow-hidden shadow-lg border border-[#C6A769]/35 min-h-[210px] sm:min-h-[235px] flex items-end">
-            <img src="/assets/hero-matcha.jpg" alt="Kyoto Ceremonial Matcha" class="absolute inset-0 w-full h-full object-cover object-center" />
-            <div class="absolute inset-0" style="background: linear-gradient(95deg, rgba(15,33,24,0.90) 0%, rgba(20,42,31,0.68) 54%, rgba(20,42,31,0.18) 100%);"></div>
-            <div class="relative z-10 w-full p-5 sm:p-7 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-              <div class="space-y-1.5 max-w-xl">
-                <div class="inline-flex items-center gap-2 text-[10px] font-bold tracking-[0.22em] uppercase text-[#E5C98E]">
-                  <span>EVE MATCHA PROJECT 2026</span>
-                  <span>•</span>
-                  <span>KYOTO TEA SALON</span>
+          <div class="hero-frame relative rounded-3xl overflow-hidden border border-[#C9A663]/40 min-h-[250px] sm:min-h-[280px] flex flex-col justify-between">
+            <img src="/assets/hero-matcha.jpg" alt="Kyoto Ceremonial Matcha" class="absolute inset-0 w-full h-full object-cover object-center scale-[1.02]" />
+            <div class="absolute inset-0" style="background: linear-gradient(100deg, rgba(11,26,19,0.93) 0%, rgba(16,37,27,0.74) 52%, rgba(16,37,27,0.22) 100%);"></div>
+
+            <!-- Subtle Decorative Kyoto Botanical SVG Accent -->
+            <svg class="pointer-events-none absolute -top-6 right-4 w-44 h-44 opacity-15 text-[#DFC184]" viewBox="0 0 200 200" fill="none" aria-hidden="true">
+              <circle cx="100" cy="100" r="88" stroke="currentColor" stroke-width="1.2" stroke-dasharray="4 6"></circle>
+              <circle cx="100" cy="100" r="68" stroke="currentColor" stroke-width="0.9"></circle>
+              <path d="M100 32 C122 65 122 135 100 168 C78 135 78 65 100 32 Z" stroke="currentColor" stroke-width="1.1"></path>
+            </svg>
+
+            <!-- Top Bar inside Hero: Brand Crest + Live Greeting -->
+            <div class="relative z-10 px-5 pt-5 sm:px-7 sm:pt-6 flex flex-wrap items-center justify-between gap-2">
+              <div class="inline-flex items-center gap-2.5">
+                <img src="/assets/logo-matcha.jpg" alt="EVE Crest" class="w-8 h-8 rounded-full ring-1 ring-[#DFC184]/60 shadow-md object-cover" />
+                <div class="text-[10px] font-bold tracking-[0.22em] uppercase text-[#E5C98E]">
+                  EVE MATCHA • KYOTO TEA SALON
                 </div>
-                <h2 class="font-editorial italic text-2xl sm:text-4xl font-bold text-white leading-tight">
+              </div>
+              <span id="heroGreetingPill" class="hero-glass px-3 py-1 rounded-full text-[11px] font-bold text-[#F6E9CC]">
+                🍵 พร้อมชงแก้วโปรด
+              </span>
+            </div>
+
+            <!-- Hero Body + Floating Glass Stats -->
+            <div class="relative z-10 p-5 sm:p-7 pt-3 flex flex-col lg:flex-row lg:items-end justify-between gap-5">
+              <div class="space-y-2 max-w-xl">
+                <h2 class="font-editorial italic text-3xl sm:text-4xl font-bold text-white leading-tight drop-shadow-sm">
                   Ceremonial Portfolio &amp; Brew Studio
                 </h2>
                 <p class="text-xs text-[#DCE7E0]/90">
-                  คลังมัทฉะส่วนตัว • บริหารความสดช่องฟรีซ/ตู้เย็น • คำนวณต้นทุนต่อแก้วและเช็กดีลแบบมือโปร
+                  คลังมัทฉะส่วนตัว • บริหารความสดช่องฟรีซ/ตู้เย็น • กราฟต้นทุนและสถิติการชงแบบมือโปร
                 </p>
+                <div class="flex flex-wrap items-center gap-2 pt-1.5">
+                  <button id="btnHeroQuickBrew" type="button" class="gold-shimmer-btn px-4 py-2.5 rounded-xl text-xs font-extrabold transition">
+                    🍵 ชงแก้ววันนี้
+                  </button>
+                  <button id="btnExportPosterPng" type="button" class="px-4 py-2.5 rounded-xl hero-glass text-white hover:bg-white/15 text-xs font-bold transition">
+                    📸 ส่งออกภาพสรุป PNG
+                  </button>
+                </div>
               </div>
-              <div class="flex flex-wrap items-center gap-2 shrink-0">
-                <button id="btnHeroQuickBrew" type="button" class="px-4 py-2.5 rounded-xl bg-[#DFC184] hover:bg-[#e8cf9b] text-[#14261D] text-xs font-extrabold shadow-md transition">
-                  🍵 ชงแก้ววันนี้
-                </button>
-                <button id="btnExportPosterPng" type="button" class="px-4 py-2.5 rounded-xl hero-glass text-white hover:bg-white/15 text-xs font-bold transition">
-                  📸 ส่งออกภาพสรุป PNG
-                </button>
+
+              <!-- 3 Floating Glass Mini-Metrics -->
+              <div class="grid grid-cols-3 gap-2 shrink-0 w-full lg:w-auto">
+                <div class="hero-stat-pill rounded-2xl px-3.5 py-2.5 text-center sm:text-left">
+                  <div class="text-[10px] font-semibold text-[#C9D8CF]">เปิดชิมอยู่</div>
+                  <div id="heroStatOpened" class="text-sm sm:text-base font-extrabold font-mono-num text-white mt-0.5">0 / 2</div>
+                </div>
+                <div class="hero-stat-pill rounded-2xl px-3.5 py-2.5 text-center sm:text-left">
+                  <div class="text-[10px] font-semibold text-[#C9D8CF]">ชงต่อเนื่อง</div>
+                  <div id="heroStatStreak" class="text-sm sm:text-base font-extrabold font-mono-num text-[#F2D28B] mt-0.5">0 วัน</div>
+                </div>
+                <div class="hero-stat-pill rounded-2xl px-3.5 py-2.5 text-center sm:text-left">
+                  <div class="text-[10px] font-semibold text-[#C9D8CF]">ประหยัดสะสม</div>
+                  <div id="heroStatSaved" class="text-sm sm:text-base font-extrabold font-mono-num text-[#7AE6AE] mt-0.5">฿0</div>
+                </div>
               </div>
             </div>
           </div>
 
+          <!-- Priority Tin Spotlight Banner (Freshness / BBF visual callout) -->
+          <div id="overviewSpotlightCard" class="spotlight-banner rounded-2xl p-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"></div>
+
           <!-- Luxury KPI Row -->
           <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-            <div class="surface-card kpi-card rounded-2xl p-4 space-y-1.5 border-t-2 border-t-[#1A3628]">
+            <div class="surface-card kpi-card rounded-2xl p-4 space-y-1.5">
               <div class="flex items-center justify-between">
                 <span class="text-[11px] font-semibold" style="color: var(--text-secondary);">ปริมาณสต็อกรวม</span>
-                <span class="w-7 h-7 rounded-lg flex items-center justify-center" style="background-color: var(--matcha-soft); color: var(--matcha-deep);"><i data-lucide="leaf" class="w-3.5 h-3.5"></i></span>
+                <span class="w-8 h-8 rounded-xl flex items-center justify-center" style="background-color: var(--matcha-soft); color: var(--matcha-mid);"><i data-lucide="leaf" class="w-4 h-4"></i></span>
               </div>
               <div id="kpiTotalGrams" class="text-2xl font-extrabold font-mono-num tracking-tight">710 g</div>
               <div id="kpiBrandCount" class="text-[11px]" style="color: var(--text-secondary);">จาก 12 แบรนด์</div>
             </div>
-            <div class="surface-card kpi-card rounded-2xl p-4 space-y-1.5 border-t-2 border-t-[#2F5D46]">
+            <div class="surface-card kpi-card rounded-2xl p-4 space-y-1.5">
               <div class="flex items-center justify-between">
                 <span class="text-[11px] font-semibold" style="color: var(--text-secondary);">ชงได้โดยประมาณ</span>
-                <span class="w-7 h-7 rounded-lg flex items-center justify-center" style="background-color: var(--matcha-soft); color: var(--matcha-deep);"><i data-lucide="coffee" class="w-3.5 h-3.5"></i></span>
+                <span class="w-8 h-8 rounded-xl flex items-center justify-center" style="background-color: var(--matcha-soft); color: var(--matcha-mid);"><i data-lucide="coffee" class="w-4 h-4"></i></span>
               </div>
               <div id="kpiEstCups" class="text-2xl font-extrabold font-mono-num tracking-tight">177.5 แก้ว</div>
               <div id="kpiGramsPerCupNote" class="text-[11px]" style="color: var(--text-secondary);">สูตร 4 g / แก้ว</div>
             </div>
-            <div class="surface-card kpi-card rounded-2xl p-4 space-y-1.5 border-t-2 border-t-[#C6A769]">
+            <div class="surface-card kpi-card rounded-2xl p-4 space-y-1.5">
               <div class="flex items-center justify-between">
                 <span class="text-[11px] font-semibold" style="color: var(--text-secondary);">มูลค่าพอร์ตรวม</span>
-                <span class="w-7 h-7 rounded-lg flex items-center justify-center kpi-icon-gold"><i data-lucide="wallet" class="w-3.5 h-3.5"></i></span>
+                <span class="w-8 h-8 rounded-xl flex items-center justify-center kpi-icon-gold"><i data-lucide="wallet" class="w-4 h-4"></i></span>
               </div>
               <div id="kpiTotalValue" class="text-2xl font-extrabold font-mono-num tracking-tight">฿7,167.97</div>
               <div id="kpiBrewedCount" class="text-[11px]" style="color: var(--text-secondary);">บันทึกชงแล้ว 0 แก้ว</div>
             </div>
-            <div class="surface-card kpi-card rounded-2xl p-4 space-y-1.5 border-t-2 border-t-[#8E6F3E]">
+            <div class="surface-card kpi-card rounded-2xl p-4 space-y-1.5">
               <div class="flex items-center justify-between">
                 <span class="text-[11px] font-semibold" style="color: var(--text-secondary);">ต้นทุนเฉลี่ย</span>
-                <span class="w-7 h-7 rounded-lg flex items-center justify-center kpi-icon-gold"><i data-lucide="tag" class="w-3.5 h-3.5"></i></span>
+                <span class="w-8 h-8 rounded-xl flex items-center justify-center kpi-icon-gold"><i data-lucide="tag" class="w-4 h-4"></i></span>
               </div>
               <div id="kpiAvgPerGram" class="text-2xl font-extrabold font-mono-num tracking-tight">฿10.10/g</div>
               <div id="kpiCost4g" class="text-[11px]" style="color: var(--text-secondary);">ผง 4 g = ฿40.38</div>
+            </div>
+          </div>
+
+          <!-- Animated Chawan Bowl Caffeine Gauge + 30-Day Tea Ritual Heatmap -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <!-- Animated Chawan Matcha Bowl Gauge -->
+            <div class="lg:col-span-6 surface-card rounded-2xl p-5 flex flex-col justify-between gap-4">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <h2 class="text-sm font-extrabold">Chawan คาเฟอีน &amp; L-Theanine วันนี้</h2>
+                  <p class="text-xs" style="color: var(--text-secondary);">ระดับน้ำชาในถ้วยขึ้นตามยอดชงวันนี้ (~32 mg คาเฟอีน / 20 mg L-Theanine ต่อ 1g)</p>
+                </div>
+                <span id="caffeineStatusBadge" class="text-[11px] font-bold px-2.5 py-1 rounded-full badge-emerald shrink-0">🟢 ชงได้สบาย</span>
+              </div>
+
+              <div class="flex flex-col sm:flex-row items-center gap-5">
+                <!-- Interactive SVG Matcha Chawan Bowl -->
+                <div class="relative w-32 h-28 shrink-0 flex items-center justify-center">
+                  <svg viewBox="0 0 140 116" class="w-full h-full drop-shadow-sm" aria-label="กราฟิกถ้วยชามัทฉะ">
+                    <defs>
+                      <clipPath id="chawanInteriorClip">
+                        <path d="M22 34 Q20 88 70 94 Q120 88 118 34 Z" />
+                      </clipPath>
+                      <linearGradient id="matchaLiquidGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#69D18D" />
+                        <stop offset="55%" stop-color="#2E7D54" />
+                        <stop offset="100%" stop-color="#194B32" />
+                      </linearGradient>
+                    </defs>
+                    <!-- Soft plate shadow -->
+                    <ellipse cx="70" cy="103" rx="44" ry="7" fill="currentColor" opacity="0.10" />
+                    <!-- Bowl base foot -->
+                    <path d="M46 92 L50 101 Q70 105 90 101 L94 92 Z" fill="#1F2B25" />
+                    <!-- Bowl outer silhouette -->
+                    <path d="M18 32 Q16 92 70 98 Q124 92 122 32 Z" fill="#24332C" stroke="#C9A663" stroke-width="1.6" />
+                    <!-- Bowl interior background -->
+                    <path d="M22 34 Q20 88 70 94 Q120 88 118 34 Z" fill="#131E18" />
+                    <!-- Animated Matcha Liquid Fill -->
+                    <g clip-path="url(#chawanInteriorClip)">
+                      <rect id="bowlLiquidRect" class="bowl-fill-rect" x="18" y="88" width="104" height="8" fill="url(#matchaLiquidGrad)" />
+                      <ellipse id="bowlFoamEllipse" cx="70" cy="88" rx="48" ry="6" fill="#A9EBC0" opacity="0.85" />
+                    </g>
+                    <!-- Bowl Rim -->
+                    <ellipse cx="70" cy="33" rx="52" ry="9" fill="none" stroke="#DFC080" stroke-width="1.8" />
+                    <!-- Steam wisps -->
+                    <path d="M52 20 Q48 13 53 7" stroke="#C9A663" stroke-width="1.6" stroke-linecap="round" fill="none" opacity="0.55" />
+                    <path d="M70 18 Q66 10 71 4" stroke="#69D18D" stroke-width="1.8" stroke-linecap="round" fill="none" opacity="0.65" />
+                    <path d="M88 20 Q84 13 89 7" stroke="#C9A663" stroke-width="1.6" stroke-linecap="round" fill="none" opacity="0.55" />
+                  </svg>
+                  <div id="bowlPctText" class="absolute bottom-4 text-xs font-extrabold font-mono-num text-white drop-shadow">0%</div>
+                </div>
+
+                <!-- Metrics beside Bowl -->
+                <div class="flex-1 w-full space-y-2.5 text-xs">
+                  <div class="grid grid-cols-2 gap-2">
+                    <div class="rounded-xl p-2.5" style="background-color: var(--bg-subtle);">
+                      <div class="text-[10px]" style="color: var(--text-secondary);">คาเฟอีนวันนี้</div>
+                      <div id="cafTodayMg" class="text-sm font-extrabold font-mono-num mt-0.5">0 / 300 mg</div>
+                    </div>
+                    <div class="rounded-xl p-2.5" style="background-color: var(--bg-subtle);">
+                      <div class="text-[10px]" style="color: var(--text-secondary);">L-Theanine (โฟกัสสงบ)</div>
+                      <div id="theanineTodayMg" class="text-sm font-extrabold font-mono-num mt-0.5 text-emerald-700 dark:text-emerald-400">0 mg</div>
+                    </div>
+                  </div>
+                  <div class="space-y-1">
+                    <div class="flex items-center justify-between text-[11px]">
+                      <span style="color: var(--text-secondary);">สมดุลพลังงาน Calm Focus (1.6 : 1)</span>
+                      <span id="cafCutoffTime" class="font-mono-num font-bold">ก่อน 15:00 น.</span>
+                    </div>
+                    <div class="h-2.5 w-full rounded-full overflow-hidden" style="background-color: var(--bg-subtle);">
+                      <div id="caffeineBar" class="h-full rounded-full transition-all duration-500" style="width:0%; background-color:#2F5D46;"></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 30-Day Tea Ritual Heatmap & Brew Streak -->
+            <div class="lg:col-span-6 surface-card rounded-2xl p-5 flex flex-col justify-between gap-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 class="text-sm font-extrabold">ปฏิทินชงมัทฉะ 30 วันล่าสุด (Ritual Heatmap)</h2>
+                  <p class="text-xs" style="color: var(--text-secondary);">ยิ่งสีเขียวเข้ม ยิ่งชงบ่อย • ชี้หรือแตะแต่ละวันเพื่อดูจำนวนแก้ว</p>
+                </div>
+                <div class="flex items-center gap-1.5 text-[11px] font-bold">
+                  <span class="px-2.5 py-1 rounded-full badge-amber font-mono-num">🔥 <span id="streakCurrentNum">0</span> วันติด</span>
+                  <span class="px-2.5 py-1 rounded-full badge-emerald font-mono-num">สูงสุด <span id="streakLongestNum">0</span></span>
+                </div>
+              </div>
+
+              <div id="ritualHeatmapGrid" class="grid grid-cols-10 gap-1.5"></div>
+
+              <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] pt-1" style="color: var(--text-secondary);">
+                <span id="streakMonthCups" class="font-mono-num font-semibold">30 วันล่าสุด: 0 แก้ว (0 g)</span>
+                <div class="flex items-center gap-1.5">
+                  <span>น้อย</span>
+                  <span class="w-3 h-3 rounded-[4px] heat-l0 inline-block"></span>
+                  <span class="w-3 h-3 rounded-[4px] heat-l1 inline-block"></span>
+                  <span class="w-3 h-3 rounded-[4px] heat-l2 inline-block"></span>
+                  <span class="w-3 h-3 rounded-[4px] heat-l3 inline-block"></span>
+                  <span>มาก</span>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -197,15 +336,15 @@
               </div>
               <div class="grid grid-cols-3 gap-2.5">
                 <div class="rounded-xl p-3" style="background-color: var(--bg-subtle);">
-                  <div class="text-[11px] font-semibold" style="color: var(--text-secondary);">Usucha ชงใส</div>
+                  <div class="text-[11px] font-semibold" style="color: var(--text-secondary);">🍵 Usucha</div>
                   <div id="costUsucha" class="text-lg font-extrabold font-mono-num mt-0.5">฿40.38</div>
                 </div>
                 <div class="rounded-xl p-3" style="background-color: var(--bg-subtle);">
-                  <div class="text-[11px] font-semibold" style="color: var(--text-secondary);">Matcha Latte</div>
+                  <div class="text-[11px] font-semibold" style="color: var(--text-secondary);">🥛 Latte</div>
                   <div id="costLatte" class="text-lg font-extrabold font-mono-num mt-0.5">฿52.44</div>
                 </div>
                 <div class="rounded-xl p-3" style="background-color: var(--bg-subtle);">
-                  <div class="text-[11px] font-semibold" style="color: var(--text-secondary);">Coconut Matcha</div>
+                  <div class="text-[11px] font-semibold" style="color: var(--text-secondary);">🥥 Coconut</div>
                   <div id="costCoconut" class="text-lg font-extrabold font-mono-num mt-0.5">฿55.88</div>
                 </div>
               </div>
@@ -240,54 +379,51 @@
             </div>
           </div>
 
-          <!-- Daily Caffeine & L-Theanine Tracker -->
-          <div class="surface-card rounded-2xl p-5 space-y-3">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 class="text-sm font-extrabold">ตัวติดตามคาเฟอีน &amp; L-Theanine รายวัน</h2>
-                <p class="text-xs" style="color: var(--text-secondary);">คำนวณจากยอดชงวันนี้ตามเวลาไทย (~32 mg คาเฟอีน / ~20 mg L-Theanine ต่อผง 1 g)</p>
+          <!-- Rich Charts Section: 3-Tier Doughnut + Brand Cost Ranking -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div class="lg:col-span-5 surface-card rounded-2xl p-5 space-y-4">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h2 class="text-sm font-extrabold">สัดส่วนพอร์ต 3 Tier</h2>
+                  <p class="text-xs" style="color: var(--text-secondary);">แผนภูมิโดนัทน้ำหนักคงเหลือแยกตามระดับชา</p>
+                </div>
+                <button type="button" data-jump-tab="inventory" class="text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:underline">ดูคลัง →</button>
               </div>
-              <span id="caffeineStatusBadge" class="text-[11px] font-bold px-2.5 py-1 rounded-full badge-emerald">🟢 ชงได้สบาย</span>
+              <div class="relative h-48 w-full flex items-center justify-center">
+                <canvas id="tierDonutChart"></canvas>
+                <div class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+                  <span class="text-[10px] font-bold uppercase tracking-wider" style="color: var(--text-secondary);">สต็อกรวม</span>
+                  <span id="donutCenterGrams" class="text-xl font-extrabold font-mono-num">710 g</span>
+                </div>
+              </div>
+              <div id="tierBreakdownList" class="space-y-2.5"></div>
             </div>
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-              <div class="rounded-xl p-3" style="background-color: var(--bg-subtle);">
-                <div style="color: var(--text-secondary);">คาเฟอีนวันนี้</div>
-                <div id="cafTodayMg" class="text-lg font-extrabold font-mono-num mt-0.5">0 / 300 mg</div>
+
+            <div class="lg:col-span-7 surface-card rounded-2xl p-5 space-y-3 flex flex-col justify-between">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 class="text-sm font-extrabold">กราฟเทียบต้นทุนต่อกรัม (฿/g) รายแบรนด์</h2>
+                  <p class="text-xs" style="color: var(--text-secondary);">เรียงจากคุ้มสุดไปพรีเมียม แยกสีตาม Tier (เขียว=Daily • ทอง=Mid • ม่วง=Special)</p>
+                </div>
+                <span id="brandCostAvgPill" class="text-[11px] font-mono-num font-bold px-2.5 py-1 rounded-full badge-emerald">เฉลี่ย ฿10.10/g</span>
               </div>
-              <div class="rounded-xl p-3" style="background-color: var(--bg-subtle);">
-                <div style="color: var(--text-secondary);">L-Theanine วันนี้ (ช่วยโฟกัสสงบ)</div>
-                <div id="theanineTodayMg" class="text-lg font-extrabold font-mono-num mt-0.5">0 mg</div>
+              <div class="relative h-72 w-full">
+                <canvas id="brandCostChart"></canvas>
               </div>
-              <div class="rounded-xl p-3" style="background-color: var(--bg-subtle);">
-                <div style="color: var(--text-secondary);">เวลาแนะนำชงแก้วสุดท้าย</div>
-                <div id="cafCutoffTime" class="text-lg font-extrabold font-mono-num mt-0.5">ก่อน 15:00 น.</div>
-              </div>
-            </div>
-            <div class="h-2.5 w-full rounded-full overflow-hidden" style="background-color: var(--bg-subtle);">
-              <div id="caffeineBar" class="h-full rounded-full transition-all duration-300" style="width:0%; background-color:#2F5D46;"></div>
             </div>
           </div>
 
-          <!-- 3-Tier Breakdown + 6-Month Brew Chart -->
-          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <div class="surface-card rounded-2xl p-5 space-y-3">
-              <div class="flex items-center justify-between">
-                <h2 class="text-sm font-extrabold">สัดส่วนพอร์ต 3 Tier</h2>
-                <button type="button" data-jump-tab="inventory" class="text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:underline">ดูคลังทั้งหมด →</button>
+          <!-- 6-Month Brew & Savings Gradient Bar Chart -->
+          <div class="surface-card rounded-2xl p-5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="text-sm font-extrabold">สถิติการชง &amp; เงินประหยัดรายเดือน (6 เดือนล่าสุด)</h2>
+                <p class="text-xs" style="color: var(--text-secondary);">ชี้ที่แท่งกราฟเพื่อดูจำนวนแก้วและยอดประหยัดเทียบคาเฟ่ในแต่ละเดือน</p>
               </div>
-              <div id="tierBreakdownList" class="space-y-3"></div>
+              <button type="button" data-jump-tab="inventory" class="text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:underline">ดูประวัติทั้งหมด →</button>
             </div>
-
-            <div class="surface-card rounded-2xl p-5 space-y-3">
-              <div class="flex items-center justify-between">
-                <div>
-                  <h2 class="text-sm font-extrabold">ประวัติการชงรายเดือน (6 เดือนล่าสุด)</h2>
-                  <p class="text-xs" style="color: var(--text-secondary);">กดบันทึกชงจากหน้าคลังหรือสูตรชงเพื่อตัดสต็อกอัตโนมัติ</p>
-                </div>
-              </div>
-              <div class="relative h-52 w-full">
-                <canvas id="brewHistoryChart"></canvas>
-              </div>
+            <div class="relative h-56 w-full">
+              <canvas id="brewHistoryChart"></canvas>
             </div>
           </div>
         </section>

@@ -136,6 +136,8 @@
 
   let pendingConfirmAction = null;
   let brewChart = null;
+  let tierDonutChart = null;
+  let brandCostChart = null;
   let radarChart = null;
   let scatterChart = null;
 
@@ -278,10 +280,47 @@
     updateBackupDot();
   }
 
+  function renderMatchaTinSvg(item, pctRem) {
+    const pct = Math.max(0, Math.min(100, E.safeNum(pctRem, 0)));
+    const palette =
+      item.tier === 'Tasting / Special'
+        ? { cap: '#5B21B6', rim: '#DFC080', fill: '#9333EA', bg: '#26173B' }
+        : item.tier === 'Mid-Premium'
+        ? { cap: '#8A5A0A', rim: '#F2D28B', fill: '#D4A548', bg: '#2E2312' }
+        : { cap: '#163325', rim: '#DFC080', fill: '#4EA874', bg: '#13261D' };
+    const fillH = Math.round((pct / 100) * 34);
+    const fillY = 50 - fillH;
+    const icon = item.status === 'opened' ? '🟢' : (item.status === 'freezer' ? '🧊' : (item.status === 'empty' ? '⚪' : '❄️'));
+    return `
+      <div class="relative w-12 h-14 shrink-0 flex items-center justify-center" title="คงเหลือ ${Math.round(pct)}%">
+        <svg viewBox="0 0 48 58" class="w-full h-full drop-shadow-sm" aria-hidden="true">
+          <rect x="7" y="13" width="34" height="40" rx="6" fill="${palette.bg}" stroke="${palette.rim}" stroke-width="1.3" />
+          <rect x="10" y="${fillY}" width="28" height="${Math.max(0, fillH)}" rx="3" fill="${palette.fill}" opacity="0.92" />
+          <rect x="5" y="7" width="38" height="9" rx="3.5" fill="${palette.cap}" stroke="${palette.rim}" stroke-width="1.2" />
+          <line x1="11" y1="11.5" x2="37" y2="11.5" stroke="${palette.rim}" stroke-width="0.9" opacity="0.7" />
+          <text x="24" y="36" text-anchor="middle" fill="#FFFFFF" font-size="9.5" font-weight="800" font-family="JetBrains Mono, monospace">${Math.round(pct)}%</text>
+        </svg>
+        <span class="absolute -bottom-1 -right-1 text-[11px] leading-none">${icon}</span>
+      </div>
+    `;
+  }
+
   // ==================== RENDER OVERVIEW ====================
   function renderOverview() {
     const m = E.calcPortfolioMetrics(state.inventory, state.settings);
     const setT = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+    const now = new Date();
+    const hour = now.getHours();
+
+    // Time-of-day Kyoto Ritual Greeting
+    const greeting =
+      hour < 11
+        ? '🌅 เช้าสดชื่น • เวลาทองของ Usucha & Latte'
+        : hour < (state.settings.cutoffHour || 15)
+        ? '☀️ บ่ายสบายๆ • ชงเติมโฟกัสสงบได้อีกแก้ว'
+        : '🌙 ช่วงเย็น • แนะนำระวังคาเฟอีนก่อนนอน';
+    setT('heroGreetingPill', greeting);
+
     setT('kpiTotalGrams', `${fmt(m.totalGrams, 0)} g`);
     setT('kpiBrandCount', `จาก ${m.brandCount} แบรนด์`);
     setT('kpiEstCups', `${fmt(m.estCups, 1)} แก้ว`);
@@ -296,6 +335,8 @@
     setT('costCafeSavings', `฿${m.saveMin} – ฿${m.saveMax} / แก้ว`);
     setT('estMonths1Cup', `~${fmt(m.estCups / 30, 1)} เดือน`);
     setT('openTinsStat', `${m.openCount} / ${state.settings.maxOpenTins} กระปุก`);
+    setT('donutCenterGrams', `${fmt(m.totalGrams, 0)} g`);
+    setT('brandCostAvgPill', `เฉลี่ย ฿${fmt(m.avgPerGram, 2)}/g`);
 
     const savedTotal = state.brewLogs.reduce(
       (s, log) => s + Math.max(0, state.settings.cafeAvgThb - E.safeNum(log.costThb, m.latteCost)),
@@ -303,15 +344,99 @@
     );
     setT('totalSavedMoney', `฿${fmt(savedTotal, 0)}`);
 
-    // Daily Caffeine & L-Theanine (Local Timezone!)
-    const todayIso = E.formatLocalIsoDate(new Date());
+    // Brew Streak & 30-Day Ritual Heatmap
+    const streak = E.calcBrewStreak(state.brewLogs, now);
+    const heatmap = E.buildLast30DaysHeatmap(state.brewLogs, now);
+    setT('heroStatOpened', `${m.openCount} / ${state.settings.maxOpenTins}`);
+    setT('heroStatStreak', `${streak.currentStreak} วัน`);
+    setT('heroStatSaved', `฿${fmt(savedTotal, 0)}`);
+    setT('streakCurrentNum', String(streak.currentStreak));
+    setT('streakLongestNum', String(streak.longestStreak));
+
+    const monthCups = heatmap.reduce((s, d) => s + d.count, 0);
+    const monthGrams = heatmap.reduce((s, d) => s + d.grams, 0);
+    setT('streakMonthCups', `30 วันล่าสุด: ${monthCups} แก้ว (${fmt(monthGrams, 0)} g)`);
+
+    const hmGrid = document.getElementById('ritualHeatmapGrid');
+    if (hmGrid) {
+      const todayIso = E.formatLocalIsoDate(now);
+      hmGrid.innerHTML = heatmap.map((d) => {
+        const isToday = d.date === todayIso;
+        const tip = `${formatThaiDate(d.date)} • ${d.count > 0 ? `${d.count} แก้ว (${d.grams}g)` : 'ไม่ได้ชง'}`;
+        return `
+          <div class="heat-cell heat-l${d.level} ${isToday ? 'heat-today' : ''}" title="${esc(tip)}">
+            <span class="font-mono-num leading-none">${d.dayNum}</span>
+            ${d.count > 0 ? `<span class="text-[8px] opacity-85 leading-none mt-0.5">${d.count}🍵</span>` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    // Priority Tin Spotlight Banner
+    const spotEl = document.getElementById('overviewSpotlightCard');
+    if (spotEl) {
+      const openedList = state.inventory
+        .filter((x) => x.status === 'opened' && x.grams > 0)
+        .sort((a, b) => new Date(a.openedAt || 0).getTime() - new Date(b.openedAt || 0).getTime());
+      const nextBbfList = state.inventory
+        .filter((x) => (x.status === 'sealed' || x.status === 'freezer') && x.grams > 0)
+        .sort((a, b) => (a.bbf || '9999').localeCompare(b.bbf || '9999'));
+      const spotlight = openedList[0] || nextBbfList[0] || null;
+      if (spotlight) {
+        const pctRem = spotlight.initialGrams > 0 ? (spotlight.grams / spotlight.initialGrams) * 100 : 0;
+        const fresh = E.calcTinFreshness(spotlight);
+        const isOpened = spotlight.status === 'opened';
+        const bbfDays = daysUntil(spotlight.bbf);
+        spotEl.classList.remove('hidden');
+        spotEl.innerHTML = `
+          <div class="flex items-center gap-3.5 min-w-0">
+            ${renderMatchaTinSvg(spotlight, pctRem)}
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full ${isOpened ? 'badge-emerald' : 'badge-amber'}">
+                  ${isOpened ? '✨ กระปุกหลักที่เปิดอยู่' : '📅 คิวเปิดถัดไป (BBF ใกล้สุด)'}
+                </span>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${tierBadgeClass(spotlight.tier)}">${esc(spotlight.tier)}</span>
+              </div>
+              <div class="text-sm font-extrabold mt-1 truncate">${esc(spotlight.name)} <span class="font-mono-num font-bold text-xs opacity-75">(${fmt(spotlight.grams, 0)}g เหลือ)</span></div>
+              <div class="text-[11px]" style="color: var(--text-secondary);">
+                ${esc(fresh.label)} • BBF ${esc(formatThaiDate(spotlight.bbf))}${bbfDays < 9999 ? ` (อีก ${Math.max(0, bbfDays)} วัน)` : ''}
+              </div>
+            </div>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <button type="button" data-spotlight-brew="${esc(spotlight.id)}" class="px-4 py-2 rounded-xl matcha-gradient text-white text-xs font-bold hover:opacity-95 transition">
+              🍵 ชงตัวนี้เลย
+            </button>
+          </div>
+        `;
+      } else {
+        spotEl.classList.add('hidden');
+      }
+    }
+
+    // Daily Caffeine & L-Theanine + Animated SVG Chawan Bowl
+    const todayIso = E.formatLocalIsoDate(now);
     const todayGrams = state.brewLogs
       .filter((l) => l.date === todayIso)
       .reduce((s, l) => s + E.safeNum(l.gramsUsed, 0), 0);
-    const caf = E.calcDailyCaffeine(todayGrams, state.settings.caffeineCapMg, state.settings.cutoffHour, new Date().getHours());
+    const caf = E.calcDailyCaffeine(todayGrams, state.settings.caffeineCapMg, state.settings.cutoffHour, hour);
     setT('cafTodayMg', `${caf.caffeineMg} / ${caf.capMg} mg`);
     setT('theanineTodayMg', `${caf.theanineMg} mg`);
     setT('cafCutoffTime', `ก่อน ${String(state.settings.cutoffHour || 15).padStart(2, '0')}:00 น.`);
+    setT('bowlPctText', `${caf.pct}%`);
+
+    // Update SVG Chawan liquid height (y goes from 88 down to 40 as pct goes 0 -> 100)
+    const liquidRect = document.getElementById('bowlLiquidRect');
+    const foamEl = document.getElementById('bowlFoamEllipse');
+    if (liquidRect && foamEl) {
+      const fillHeight = Math.round(8 + (caf.pct / 100) * 48);
+      const fillTopY = 96 - fillHeight;
+      liquidRect.setAttribute('y', String(fillTopY));
+      liquidRect.setAttribute('height', String(fillHeight));
+      foamEl.setAttribute('cy', String(fillTopY));
+      foamEl.setAttribute('rx', String(Math.round(30 + (caf.pct / 100) * 18)));
+    }
 
     const cafBar = document.getElementById('caffeineBar');
     if (cafBar) {
@@ -321,7 +446,7 @@
     const cafBadge = document.getElementById('caffeineStatusBadge');
     if (cafBadge) {
       cafBadge.textContent = caf.label;
-      cafBadge.className = `text-[11px] font-bold px-2.5 py-1 rounded-full ${
+      cafBadge.className = `text-[11px] font-bold px-2.5 py-1 rounded-full shrink-0 ${
         caf.status === 'over' ? 'badge-rose' : (caf.status === 'safe' ? 'badge-emerald' : 'badge-amber')
       }`;
     }
@@ -330,59 +455,168 @@
     if (badge) {
       const needBuy = m.totalGrams <= state.settings.reorderThresholdG;
       badge.textContent = needBuy ? 'ถึงเกณฑ์ซื้อเพิ่มแล้ว' : 'ชะลอการซื้อเพิ่ม';
-      badge.className = `text-[11px] font-bold px-2.5 py-1 rounded-full ${needBuy ? 'badge-emerald' : 'badge-amber'}`;
+      badge.className = `text-[11px] font-bold px-2.5 py-1 rounded-full shrink-0 ${needBuy ? 'badge-emerald' : 'badge-amber'}`;
     }
 
-    // 3-Tier Breakdown
+    // 3-Tier Breakdown + Doughnut Chart
+    const tierColors = { 'Daily Driver': '#2C6147', 'Mid-Premium': '#C9A663', 'Tasting / Special': '#7C3AED' };
     const tierEl = document.getElementById('tierBreakdownList');
     if (tierEl) {
       const totalG = Math.max(1, m.totalGrams);
-      const colors = { 'Daily Driver': '#2F5D46', 'Mid-Premium': '#C6A769', 'Tasting / Special': '#7C3AED' };
       tierEl.innerHTML = Object.entries(m.tiers).map(([tierName, info]) => {
         const pct = (info.grams / totalG) * 100;
         const brandList = info.brands.map(esc).join(', ') || '—';
         return `
           <div class="space-y-1">
             <div class="flex items-center justify-between text-xs">
-              <span class="font-bold">${esc(tierName)}</span>
+              <span class="font-bold flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full inline-block" style="background-color:${tierColors[tierName]};"></span>
+                ${esc(tierName)}
+              </span>
               <span class="font-mono-num font-bold">${fmt(info.grams, 0)} g (${fmt(pct, 0)}%)</span>
             </div>
-            <div class="h-2.5 w-full rounded-full overflow-hidden" style="background-color: var(--bg-subtle);">
-              <div class="h-full rounded-full" style="width:${pct}%; background-color:${colors[tierName]};"></div>
-            </div>
-            <div class="text-[11px] truncate" style="color: var(--text-secondary);">${brandList}</div>
+            <div class="text-[11px] truncate pl-4" style="color: var(--text-secondary);">${brandList}</div>
           </div>
         `;
       }).join('');
     }
 
-    // 6-Month Brew History Bar Chart
-    const now = new Date();
+    const theme = getChartTheme();
+    const donutCtx = document.getElementById('tierDonutChart');
+    if (donutCtx && window.Chart) {
+      if (tierDonutChart) tierDonutChart.destroy();
+      const tierKeys = Object.keys(m.tiers);
+      tierDonutChart = new Chart(donutCtx, {
+        type: 'doughnut',
+        data: {
+          labels: tierKeys,
+          datasets: [{
+            data: tierKeys.map((k) => m.tiers[k].grams),
+            backgroundColor: tierKeys.map((k) => tierColors[k]),
+            borderColor: theme.isDark ? '#131D18' : '#FFFFFF',
+            borderWidth: 3,
+            hoverOffset: 8
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '70%',
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: { label: (ctx) => `${ctx.label}: ${fmt(ctx.raw, 0)} g` }
+            }
+          }
+        }
+      });
+    }
+
+    // Brand Cost-per-Gram Horizontal Ranking Bar Chart
+    const brandCtx = document.getElementById('brandCostChart');
+    if (brandCtx && window.Chart) {
+      if (brandCostChart) brandCostChart.destroy();
+      const ranked = [...state.inventory]
+        .filter((item) => item.initialGrams > 0)
+        .map((item) => ({
+          name: item.name.length > 20 ? item.name.slice(0, 19) + '…' : item.name,
+          fullName: item.name,
+          perG: Number((item.paidThb / item.initialGrams).toFixed(2)),
+          tier: item.tier
+        }))
+        .sort((a, b) => a.perG - b.perG)
+        .slice(0, 14);
+
+      brandCostChart = new Chart(brandCtx, {
+        type: 'bar',
+        data: {
+          labels: ranked.map((r) => r.name),
+          datasets: [{
+            label: '฿ / กรัม',
+            data: ranked.map((r) => r.perG),
+            backgroundColor: ranked.map((r) => tierColors[r.tier] || '#2C6147'),
+            borderRadius: 6,
+            barThickness: 13
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                title: (items) => ranked[items[0].dataIndex]?.fullName || '',
+                label: (ctx) => `฿${fmt(ctx.raw, 2)} / g (${ranked[ctx.dataIndex]?.tier || ''})`
+              }
+            }
+          },
+          scales: {
+            x: {
+              beginAtZero: true,
+              ticks: { color: theme.text, callback: (v) => `฿${v}` },
+              grid: { color: theme.grid }
+            },
+            y: {
+              ticks: { color: theme.text, font: { size: 11, weight: '600' } },
+              grid: { display: false }
+            }
+          }
+        }
+      });
+    }
+
+    // 6-Month Brew & Savings Gradient Bar Chart
     const monthsLabels = [];
     const counts = [];
+    const monthSavings = [];
     const thaiM = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
     for (let i = 5; i >= 0; i--) {
       const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
       const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
       monthsLabels.push(`${thaiM[d.getMonth()]} ${String(d.getFullYear() + 543).slice(-2)}`);
-      counts.push(state.brewLogs.filter((l) => String(l.date || '').startsWith(ym)).length);
+      const monthLogs = state.brewLogs.filter((l) => String(l.date || '').startsWith(ym));
+      counts.push(monthLogs.length);
+      const saved = monthLogs.reduce((s, l) => s + Math.max(0, state.settings.cafeAvgThb - E.safeNum(l.costThb, m.latteCost)), 0);
+      monthSavings.push(Math.round(saved));
     }
     const ctx = document.getElementById('brewHistoryChart');
     if (ctx && window.Chart) {
-      const theme = getChartTheme();
       if (brewChart) brewChart.destroy();
+      const c2d = ctx.getContext ? ctx.getContext('2d') : null;
+      let fillStyle = theme.barColor;
+      if (c2d && typeof c2d.createLinearGradient === 'function') {
+        const grad = c2d.createLinearGradient(0, 0, 0, 220);
+        grad.addColorStop(0, theme.isDark ? '#5DD192' : '#2C6147');
+        grad.addColorStop(1, theme.isDark ? '#1E4633' : '#7EC89E');
+        fillStyle = grad;
+      }
       brewChart = new Chart(ctx, {
         type: 'bar',
         data: {
           labels: monthsLabels,
-          datasets: [{ label: 'จำนวนแก้วที่ชง', data: counts, backgroundColor: theme.barColor, borderRadius: 8 }]
+          datasets: [{
+            label: 'จำนวนแก้วที่ชง',
+            data: counts,
+            backgroundColor: fillStyle,
+            borderRadius: 10,
+            maxBarThickness: 46
+          }]
         },
         options: {
           responsive: true,
           maintainAspectRatio: false,
-          plugins: { legend: { display: false } },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => `${ctx.raw} แก้ว • ประหยัด ~฿${fmt(monthSavings[ctx.dataIndex] || 0, 0)}`
+              }
+            }
+          },
           scales: {
-            x: { ticks: { color: theme.text }, grid: { display: false } },
+            x: { ticks: { color: theme.text, font: { weight: '600' } }, grid: { display: false } },
             y: { beginAtZero: true, ticks: { stepSize: 1, color: theme.text }, grid: { color: theme.grid } }
           }
         }
@@ -470,15 +704,18 @@
             const freshInfo = E.calcTinFreshness(m);
             return `
               <div class="surface-card rounded-2xl p-4 space-y-3">
-                <div class="flex items-start justify-between gap-2">
-                  <div class="min-w-0">
-                    <div class="flex flex-wrap items-center gap-1.5">
-                      <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${tierBadgeClass(m.tier)}">${esc(m.tier)}</span>
-                      <span class="text-[10px] font-semibold" style="color: var(--text-secondary);">${esc(m.origin)} • ${esc(m.channel)}</span>
+                <div class="flex items-start justify-between gap-3">
+                  <div class="flex items-start gap-3 min-w-0">
+                    ${renderMatchaTinSvg(m, pctRem)}
+                    <div class="min-w-0">
+                      <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${tierBadgeClass(m.tier)}">${esc(m.tier)}</span>
+                        <span class="text-[10px] font-semibold" style="color: var(--text-secondary);">${esc(m.origin)} • ${esc(m.channel)}</span>
+                      </div>
+                      <h3 class="text-sm font-extrabold mt-1 truncate">${esc(m.name)}</h3>
+                      <div class="text-[11px] mt-0.5" style="color: var(--text-secondary);">${esc(freshInfo.label)} • BBF ${esc(formatThaiDate(m.bbf))}</div>
+                      ${m.note ? `<div class="text-[11px] mt-0.5 truncate" style="color: var(--text-secondary);">📝 ${esc(m.note)}</div>` : ''}
                     </div>
-                    <h3 class="text-sm font-extrabold mt-1 truncate">${esc(m.name)}</h3>
-                    <div class="text-[11px] mt-0.5" style="color: var(--text-secondary);">${esc(freshInfo.label)} • BBF ${esc(formatThaiDate(m.bbf))}</div>
-                    ${m.note ? `<div class="text-[11px] mt-0.5 truncate" style="color: var(--text-secondary);">📝 ${esc(m.note)}</div>` : ''}
                   </div>
                   <div class="text-right shrink-0">
                     <div class="text-sm font-extrabold font-mono-num">฿${fmt(pg, 2)}/g</div>
@@ -1314,6 +1551,10 @@
     btn.addEventListener('click', () => switchTab(btn.dataset.jumpTab));
   });
   document.getElementById('btnHeroQuickBrew')?.addEventListener('click', () => openQuickBrewModal(null));
+  document.getElementById('overviewSpotlightCard')?.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-spotlight-brew]');
+    if (b) openQuickBrewModal(b.dataset.spotlightBrew);
+  });
 
   // Close modals on Escape key or backdrop click
   document.addEventListener('keydown', (e) => {

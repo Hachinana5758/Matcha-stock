@@ -163,4 +163,23 @@ test('safeNum handles empty string and null/undefined without returning 0 instea
   assert.equal(E.safeNum(0, 4), 0);
 });
 
+test('30-Day Heatmap & Brew Streak: tracks consecutive days accurately', () => {
+  const today = new Date(2026, 11, 13, 10, 0, 0);
+  const logs = [
+    { date: '2026-12-11', gramsUsed: 4 },
+    { date: '2026-12-12', gramsUsed: 4 },
+    { date: '2026-12-13', gramsUsed: 4 },
+    { date: '2026-12-13', gramsUsed: 2 }
+  ];
+  const hm = E.buildLast30DaysHeatmap(logs, today);
+  assert.equal(hm.length, 30);
+  assert.equal(hm[29].date, '2026-12-13');
+  assert.equal(hm[29].count, 2);
+  assert.equal(hm[29].level, 2);
+  const streak = E.calcBrewStreak(logs, today);
+  assert.equal(streak.currentStreak, 3);
+  assert.equal(streak.longestStreak, 3);
+  assert.equal(streak.brewedToday, true);
+});
+
 console.log(`\n📊 Summary: ${passed} passed, 0 failed\n`);

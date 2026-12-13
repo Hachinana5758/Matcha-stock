@@ -365,6 +365,80 @@
     return { code: 'sealed', label: '❄️ ยังไม่เปิด (ตู้เย็นธรรมดา)', daysLeft: 0 };
   }
 
+  function buildLast30DaysHeatmap(brewLogs, todayDate = new Date()) {
+    const logs = Array.isArray(brewLogs) ? brewLogs : [];
+    const byDate = {};
+    logs.forEach((l) => {
+      if (!l || !l.date) return;
+      const key = String(l.date).slice(0, 10);
+      if (!byDate[key]) byDate[key] = { count: 0, grams: 0 };
+      byDate[key].count += 1;
+      byDate[key].grams += Math.max(0, safeNum(l.gramsUsed, 0));
+    });
+    const base = new Date(todayDate.getFullYear(), todayDate.getMonth(), todayDate.getDate());
+    const days = [];
+    for (let i = 29; i >= 0; i--) {
+      const d = new Date(base.getFullYear(), base.getMonth(), base.getDate() - i);
+      const iso = formatLocalIsoDate(d);
+      const info = byDate[iso] || { count: 0, grams: 0 };
+      const level = info.count === 0 ? 0 : (info.count === 1 ? 1 : (info.count === 2 ? 2 : 3));
+      days.push({
+        date: iso,
+        dayNum: d.getDate(),
+        count: info.count,
+        grams: Number(info.grams.toFixed(1)),
+        level
+      });
+    }
+    return days;
+  }
+
+  function calcBrewStreak(brewLogs, todayDate = new Date()) {
+    const logs = Array.isArray(brewLogs) ? brewLogs : [];
+    const dateSet = new Set();
+    logs.forEach((l) => {
+      if (l && l.date) dateSet.add(String(l.date).slice(0, 10));
+    });
+    const base = new Date(todayDate.getFullYear(), todayDate.getMonth(), todayDate.getDate());
+    const todayIso = formatLocalIsoDate(base);
+    const brewedToday = dateSet.has(todayIso);
+
+    let currentStreak = 0;
+    const startOffset = brewedToday ? 0 : 1;
+    for (let i = startOffset; i < 3650; i++) {
+      const d = new Date(base.getFullYear(), base.getMonth(), base.getDate() - i);
+      if (dateSet.has(formatLocalIsoDate(d))) {
+        currentStreak++;
+      } else {
+        break;
+      }
+    }
+
+    const sortedDates = Array.from(dateSet).sort();
+    let longestStreak = 0;
+    let run = 0;
+    let prevMs = null;
+    sortedDates.forEach((iso) => {
+      const d = parseLocalDate(iso);
+      if (!d) return;
+      const ms = d.getTime();
+      if (prevMs !== null && Math.round((ms - prevMs) / 86400000) === 1) {
+        run++;
+      } else {
+        run = 1;
+      }
+      if (run > longestStreak) longestStreak = run;
+      prevMs = ms;
+    });
+
+    return {
+      currentStreak,
+      longestStreak,
+      totalDaysBrewed: dateSet.size,
+      brewedToday
+    };
+  }
+
   const engine = {
     safeNum,
     escapeHtml,
@@ -383,6 +457,8 @@
     normalizeInventoryItem,
     calcDailyCaffeine,
     calcTinFreshness,
+    buildLast30DaysHeatmap,
+    calcBrewStreak,
     migrateMatchaBackup
   };
 
