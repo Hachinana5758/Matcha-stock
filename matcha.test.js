@@ -230,4 +230,13 @@ test('Restock Lot: updates grams, weighted avg cost & records purchaseHistory', 
   assert.equal(res.updatedItem.purchaseHistory.length, 2);
 });
 
+test('Matcha Persona Engine: classifies portfolio DNA & returns Top 3 lineup cleanly', () => {
+  const p = E.calcMatchaPersona(ITEMS, CFG);
+  assert.ok(p.titleEn && p.titleTh);
+  assert.equal(p.topLineup.length, 3);
+  assert.ok(p.yamePct + p.ujiPct + p.otherPct === 100);
+  const emptyP = E.calcMatchaPersona([], CFG);
+  assert.equal(emptyP.titleEn, 'THE MATCHA EXPLORER');
+});
+
 console.log(`\n📊 Summary: ${passed} passed, 0 failed\n`);

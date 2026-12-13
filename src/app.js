@@ -3068,11 +3068,53 @@
     document.getElementById('installGuideModal')?.classList.add('hidden');
   });
 
-  // ==================== EXPORT STUDIO (4:5 PORTFOLIO + 9:16 IG STORY WRAPPED) ====================
+  // ==================== EXPORT STUDIO (AESTHETIC IG STORY & EDITORIAL TEMPLATES) ====================
   let preparedPosterDataUrl = '';
   let preparedPosterFile = null;
-  let preparedPosterFilename = 'matcha_wrapped_story.png';
+  let preparedPosterFilename = 'matcha_receipt_story.png';
   let preparedPosterObjectUrl = '';
+  let activePosterTemplate = 'receipt'; // 'receipt' | 'persona' | 'magazine'
+  let customPosterBgDataUrl = null;
+
+  function drawRoundedRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  }
+
+  function drawImageCover(ctx, img, x, y, w, h) {
+    if (!img || !img.width || !img.height) return;
+    const imgRatio = img.width / img.height;
+    const boxRatio = w / h;
+    let sx = 0, sy = 0, sw = img.width, sh = img.height;
+    if (imgRatio > boxRatio) {
+      sw = img.height * boxRatio;
+      sx = (img.width - sw) / 2;
+    } else {
+      sh = img.width / boxRatio;
+      sy = (img.height - sh) / 2;
+    }
+    ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+  }
+
+  function loadImageAsync(src) {
+    return new Promise((resolve) => {
+      if (!src) { resolve(null); return; }
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = src;
+    });
+  }
 
   function setPosterPreviewFromCanvas(canvas, filename) {
     preparedPosterFilename = filename;
@@ -3097,239 +3139,503 @@
     }
   }
 
-  function renderPortfolioCardPreview() {
-    document.getElementById('btnDownloadWrappedStory')?.classList.remove('active');
-    document.getElementById('btnDownloadPortfolioCard')?.classList.add('active');
-    const m = E.calcPortfolioMetrics(state.inventory, state.settings);
-    const localDate = E.formatLocalIsoDate(new Date());
-    const canvas = document.createElement('canvas');
-    canvas.width = 1080;
-    canvas.height = 1350;
-    const ctx = canvas.getContext('2d');
-
-    const grad = ctx.createLinearGradient(0, 0, 1080, 1350);
-    grad.addColorStop(0, '#10241A');
-    grad.addColorStop(1, '#1E3F2F');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 1080, 1350);
-
-    ctx.strokeStyle = 'rgba(223, 193, 132, 0.48)';
-    ctx.lineWidth = 3;
-    ctx.strokeRect(48, 48, 984, 1254);
-
-    ctx.fillStyle = '#DFC184';
-    ctx.font = '700 26px "Plus Jakarta Sans", sans-serif';
-    const posterBrand = (state.settings.profileName || 'EVE MATCHA').trim().toUpperCase();
-    ctx.fillText(`${posterBrand}  •  PORTFOLIO 2026`, 96, 130);
-
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = 'italic 700 66px "Cormorant Garamond", Georgia, serif';
-    ctx.fillText('Ceremonial Tea Summary', 96, 215);
-
-    const cards = [
-      ['TOTAL STOCK', `${fmt(m.totalGrams, 0)} g`, `${m.brandCount} Brands`],
-      ['EST. CUPS', `${fmt(m.estCups, 1)}`, `${state.settings.gramsPerCup}g / cup`],
-      ['PORTFOLIO VALUE', `฿${fmt(m.totalPaid, 0)}`, `Avg ฿${fmt(m.avgPerGram, 2)}/g`],
-      ['PER CUP COST', `฿${fmt(m.latteCost, 2)}`, `Usucha ฿${fmt(m.usuchaCost, 2)}`]
-    ];
-    cards.forEach((c, idx) => {
-      const x = 96 + (idx % 2) * 460;
-      const y = 285 + Math.floor(idx / 2) * 210;
-      ctx.fillStyle = 'rgba(255,255,255,0.07)';
-      ctx.fillRect(x, y, 428, 175);
-      ctx.strokeStyle = 'rgba(223,193,132,0.28)';
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(x, y, 428, 175);
-      ctx.fillStyle = '#DFC184';
-      ctx.font = '700 20px "Plus Jakarta Sans", sans-serif';
-      ctx.fillText(c[0], x + 28, y + 48);
-      ctx.fillStyle = '#FFFFFF';
-      ctx.font = '800 50px "JetBrains Mono", monospace';
-      ctx.fillText(c[1], x + 28, y + 115);
-      ctx.fillStyle = '#B7CEC2';
-      ctx.font = '500 22px "IBM Plex Sans Thai", sans-serif';
-      ctx.fillText(c[2], x + 28, y + 150);
-    });
-
-    ctx.fillStyle = '#DFC184';
-    ctx.font = '700 24px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText('3-TIER PORTFOLIO ALLOCATION', 96, 770);
-    const totalG = Math.max(1, m.totalGrams);
-    Object.entries(m.tiers).forEach(([tName, info], i) => {
-      const y = 825 + i * 110;
-      const pct = Math.round((info.grams / totalG) * 100);
-      ctx.fillStyle = '#FFFFFF';
-      ctx.font = '700 28px "Plus Jakarta Sans", sans-serif';
-      ctx.fillText(tName, 96, y);
-      ctx.fillStyle = '#DFC184';
-      ctx.font = '700 26px "JetBrains Mono", monospace';
-      ctx.fillText(`${fmt(info.grams, 0)} g (${pct}%)`, 760, y);
-      ctx.fillStyle = 'rgba(255,255,255,0.12)';
-      ctx.fillRect(96, y + 18, 888, 18);
-      ctx.fillStyle = i === 0 ? '#52B788' : (i === 1 ? '#DFC184' : '#C084FC');
-      ctx.fillRect(96, y + 18, Math.round(888 * (pct / 100)), 18);
-    });
-
-    ctx.fillStyle = '#9DB8AA';
-    ctx.font = '500 22px "IBM Plex Sans Thai", sans-serif';
-    ctx.fillText(`ประหยัดกว่าคาเฟ่เฉลี่ย ฿${m.saveMin} – ฿${m.saveMax} / แก้ว  •  บันทึกวันที่ ${localDate}`, 96, 1235);
-
-    setPosterPreviewFromCanvas(canvas, `matcha_portfolio_${localDate}.png`);
-  }
-
-  function renderWrappedStoryPreview() {
-    document.getElementById('btnDownloadWrappedStory')?.classList.add('active');
-    document.getElementById('btnDownloadPortfolioCard')?.classList.remove('active');
+  // Template 1: Viral Aesthetic Japanese Matcha Bar Receipt (9:16 IG Story)
+  async function renderReceiptStoryTemplate(bgImg, crestImg) {
     const m = E.calcPortfolioMetrics(state.inventory, state.settings);
     const now = new Date();
     const localDate = E.formatLocalIsoDate(now);
-    const streak = E.calcBrewStreak(state.brewLogs, now);
-    const heatmap = E.buildLast30DaysHeatmap(state.brewLogs, now);
-    const savedTotal = state.brewLogs.reduce((s, l) => s + Math.max(0, state.settings.cafeAvgThb - E.safeNum(l.costThb, m.latteCost)), 0);
+    const latestBrew = state.brewLogs.length ? state.brewLogs[state.brewLogs.length - 1] : null;
+    const featuredTin = latestBrew
+      ? (state.inventory.find((x) => x.id === latestBrew.matchaId) || null)
+      : (state.inventory.find((x) => x.status === 'opened') || state.inventory[0] || null);
 
-    const counts = {};
-    state.brewLogs.forEach((l) => { if (l.matchaName) counts[l.matchaName] = (counts[l.matchaName] || 0) + 1; });
-    const topEntry = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
-    const topName = topEntry ? topEntry[0] : (state.inventory[0]?.name || 'Ceremonial Matcha');
-    const topMeta = topEntry ? `ชงไปแล้ว ${topEntry[1]} แก้ว` : `${m.brandCount} แบรนด์ในคลัง • ฿${fmt(m.avgPerGram, 2)}/g`;
+    const cupBrand = latestBrew ? latestBrew.matchaName : (featuredTin?.name || 'Ceremonial Matcha');
+    const cupDrink = latestBrew ? (latestBrew.drinkName || 'Iced Matcha Latte') : 'Iced Matcha Latte';
+    const cupGrams = latestBrew ? latestBrew.gramsUsed : state.settings.gramsPerCup;
+    const cupCost = latestBrew ? latestBrew.costThb : m.latteCost;
+    const powderOnly = featuredTin && featuredTin.initialGrams > 0
+      ? Number(((featuredTin.paidThb / featuredTin.initialGrams) * cupGrams).toFixed(2))
+      : Number((m.avgPerGram * cupGrams).toFixed(2));
+    const addonCost = Math.max(0, Number((cupCost - powderOnly).toFixed(2)));
+    const cafePrice = state.settings.cafeAvgThb || 155;
+    const savedCup = Math.max(0, Number((cafePrice - cupCost).toFixed(2)));
+    const brandTitle = (state.settings.profileName || 'EVE MATCHA').trim().toUpperCase();
 
     const canvas = document.createElement('canvas');
     canvas.width = 1080;
     canvas.height = 1920;
     const ctx = canvas.getContext('2d');
 
-    const drawStory = (crestImg) => {
+    // Full-bleed Kyoto Photo Backdrop + warm atmospheric gradient
+    if (bgImg) {
+      drawImageCover(ctx, bgImg, 0, 0, 1080, 1920);
+      const scrim = ctx.createLinearGradient(0, 0, 0, 1920);
+      scrim.addColorStop(0, 'rgba(12, 26, 19, 0.52)');
+      scrim.addColorStop(0.5, 'rgba(15, 32, 24, 0.36)');
+      scrim.addColorStop(1, 'rgba(10, 22, 16, 0.72)');
+      ctx.fillStyle = scrim;
+      ctx.fillRect(0, 0, 1080, 1920);
+    } else {
       const grad = ctx.createLinearGradient(0, 0, 1080, 1920);
-      grad.addColorStop(0, '#0C1E15');
-      grad.addColorStop(0.5, '#173728');
-      grad.addColorStop(1, '#0F241A');
+      grad.addColorStop(0, '#13281E');
+      grad.addColorStop(1, '#204231');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, 1080, 1920);
+    }
 
-      ctx.strokeStyle = 'rgba(223, 193, 132, 0.45)';
-      ctx.lineWidth = 3;
-      ctx.strokeRect(48, 56, 984, 1808);
-      ctx.strokeStyle = 'rgba(223, 193, 132, 0.18)';
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(64, 72, 952, 1776);
+    // Top minimal IG caption header
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#F6E9CC';
+    ctx.font = '700 24px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('HOME MATCHA BAR  •  KYOTO RITUAL', 540, 130);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = 'italic 700 72px "Cormorant Garamond", Georgia, serif';
+    ctx.fillText("Today's Matcha Receipt", 540, 214);
 
-      if (crestImg) {
-        ctx.save();
-        ctx.beginPath();
-        ctx.arc(540, 215, 76, 0, Math.PI * 2);
-        ctx.clip();
-        ctx.drawImage(crestImg, 464, 139, 152, 152);
-        ctx.restore();
-        ctx.strokeStyle = '#DFC184';
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.arc(540, 215, 78, 0, Math.PI * 2);
-        ctx.stroke();
-      }
+    // Floating Cream Thermal Receipt Paper with Zigzag Top & Bottom Edges
+    const rx = 130, ry = 290, rw = 820, rh = 1370;
+    ctx.save();
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.38)';
+    ctx.shadowBlur = 54;
+    ctx.shadowOffsetY = 24;
+    ctx.fillStyle = '#FAF6ED';
+    ctx.beginPath();
+    ctx.moveTo(rx, ry + 18);
+    const teeth = 28;
+    const tw = rw / teeth;
+    for (let i = 0; i < teeth; i++) {
+      ctx.lineTo(rx + i * tw + tw / 2, ry);
+      ctx.lineTo(rx + (i + 1) * tw, ry + 18);
+    }
+    ctx.lineTo(rx + rw, ry + rh - 18);
+    for (let i = teeth - 1; i >= 0; i--) {
+      ctx.lineTo(rx + i * tw + tw / 2, ry + rh);
+      ctx.lineTo(rx + i * tw, ry + rh - 18);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
 
-      const brandTitle = (state.settings.profileName || 'EVE MATCHA').trim().toUpperCase();
-      ctx.textAlign = 'center';
-      ctx.fillStyle = '#DFC184';
-      ctx.font = '700 26px "Plus Jakarta Sans", sans-serif';
-      ctx.fillText(`${brandTitle}  •  MATCHA WRAPPED`, 540, 355);
+    // Receipt Header + Crest
+    if (crestImg) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(540, ry + 108, 48, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.drawImage(crestImg, 492, ry + 60, 96, 96);
+      ctx.restore();
+    }
 
-      ctx.fillStyle = '#FFFFFF';
-      ctx.font = 'italic 700 78px "Cormorant Garamond", Georgia, serif';
-      ctx.fillText('My Tea Ritual', 540, 445);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#16241D';
+    ctx.font = '800 34px "JetBrains Mono", monospace';
+    ctx.fillText(`${brandTitle} TEA BAR`, 540, ry + 206, rw - 110);
+    ctx.fillStyle = '#5B6B62';
+    ctx.font = '600 22px "JetBrains Mono", monospace';
+    ctx.fillText(`ORDER #${String(Math.max(1, state.brewLogs.length)).padStart(3, '0')}  •  ${localDate}`, 540, ry + 248, rw - 110);
 
-      const stats = [
-        ['CUPS BREWED', `${state.brewLogs.length}`, 'แก้วทั้งหมด'],
-        ['SAVED VS CAFE', `฿${fmt(savedTotal, 0)}`, 'ประหยัดสะสม'],
-        ['STREAK', `${streak.currentStreak} วัน`, `สูงสุด ${streak.longestStreak} วัน`]
-      ];
-      stats.forEach((st, i) => {
-        const bx = 96 + i * 304;
-        const by = 520;
-        ctx.fillStyle = 'rgba(255,255,255,0.07)';
-        ctx.fillRect(bx, by, 280, 210);
-        ctx.strokeStyle = 'rgba(223,193,132,0.32)';
-        ctx.lineWidth = 1.5;
-        ctx.strokeRect(bx, by, 280, 210);
-        ctx.fillStyle = '#DFC184';
-        ctx.font = '700 18px "Plus Jakarta Sans", sans-serif';
-        ctx.fillText(st[0], bx + 140, by + 48);
-        ctx.fillStyle = '#FFFFFF';
-        ctx.font = '800 46px "JetBrains Mono", monospace';
-        ctx.fillText(st[1], bx + 140, by + 124);
-        ctx.fillStyle = '#B7CEC2';
-        ctx.font = '500 22px "IBM Plex Sans Thai", sans-serif';
-        ctx.fillText(st[2], bx + 140, by + 174);
-      });
-
-      ctx.fillStyle = 'rgba(223,193,132,0.12)';
-      ctx.fillRect(96, 780, 888, 220);
-      ctx.strokeStyle = 'rgba(223,193,132,0.45)';
+    const drawDash = (yPos) => {
+      ctx.strokeStyle = 'rgba(22, 36, 29, 0.25)';
       ctx.lineWidth = 2;
-      ctx.strokeRect(96, 780, 888, 220);
-      ctx.fillStyle = '#DFC184';
-      ctx.font = '700 24px "Plus Jakarta Sans", sans-serif';
-      ctx.fillText('👑  SIGNATURE MATCHA #1', 540, 838);
-      ctx.fillStyle = '#FFFFFF';
-      ctx.font = '800 46px "Plus Jakarta Sans", "IBM Plex Sans Thai", sans-serif';
-      ctx.fillText(topName.length > 26 ? topName.slice(0, 25) + '…' : topName, 540, 912);
-      ctx.fillStyle = '#A7DFB9';
-      ctx.font = '600 26px "IBM Plex Sans Thai", sans-serif';
-      ctx.fillText(topMeta, 540, 966);
+      ctx.setLineDash([10, 8]);
+      ctx.beginPath();
+      ctx.moveTo(rx + 54, yPos);
+      ctx.lineTo(rx + rw - 54, yPos);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    };
+    drawDash(ry + 286);
 
-      ctx.fillStyle = '#DFC184';
-      ctx.font = '700 24px "Plus Jakarta Sans", sans-serif';
-      ctx.fillText('30-DAY TEA RITUAL CALENDAR', 540, 1086);
-      const heatColors = ['rgba(255,255,255,0.09)', '#52B788', '#2D936C', '#DFC184'];
-      const cellSize = 72;
-      const gap = 16;
-      const startX = 540 - ((10 * cellSize + 9 * gap) / 2);
-      heatmap.forEach((d, idx) => {
-        const col = idx % 10;
-        const row = Math.floor(idx / 10);
-        const cx = startX + col * (cellSize + gap);
-        const cy = 1126 + row * (cellSize + gap);
-        ctx.fillStyle = heatColors[d.level] || heatColors[0];
-        ctx.fillRect(cx, cy, cellSize, cellSize);
-        ctx.fillStyle = d.level > 0 ? '#0E1F16' : 'rgba(255,255,255,0.45)';
-        ctx.font = '700 22px "JetBrains Mono", monospace';
-        ctx.fillText(String(d.dayNum), cx + cellSize / 2, cy + 44);
-      });
+    // Drink Hero Title on Receipt
+    ctx.fillStyle = '#1A3628';
+    ctx.font = '800 38px "Plus Jakarta Sans", "IBM Plex Sans Thai", sans-serif';
+    ctx.fillText(cupBrand.length > 26 ? cupBrand.slice(0, 25) + '…' : cupBrand, 540, ry + 356);
+    ctx.fillStyle = '#526259';
+    ctx.font = '600 25px "IBM Plex Sans Thai", sans-serif';
+    ctx.fillText(`${cupDrink}  •  ${cupGrams}g Ceremonial Shot`, 540, ry + 402);
 
-      ctx.fillStyle = 'rgba(255,255,255,0.06)';
-      ctx.fillRect(96, 1455, 888, 175);
-      ctx.strokeStyle = 'rgba(223,193,132,0.25)';
-      ctx.strokeRect(96, 1455, 888, 175);
-      ctx.fillStyle = '#FFFFFF';
-      ctx.font = '700 32px "JetBrains Mono", monospace';
-      ctx.fillText(`${fmt(m.totalGrams, 0)} g  •  ${m.brandCount} Brands  •  ฿${fmt(m.latteCost, 2)}/Latte`, 540, 1528);
-      ctx.fillStyle = '#9DB8AA';
-      ctx.font = '500 24px "IBM Plex Sans Thai", sans-serif';
-      ctx.fillText(`ประหยัดกว่าคาเฟ่เฉลี่ย ฿${m.saveMin} – ฿${m.saveMax} / แก้ว`, 540, 1585);
+    drawDash(ry + 444);
 
-      ctx.fillStyle = '#DFC184';
-      ctx.font = '700 24px "JetBrains Mono", monospace';
-      ctx.fillText(`evematchastock.vercel.app  •  ${localDate}`, 540, 1775);
+    // Itemized Receipt Rows
+    const drawRow = (label, val, yPos, bold = false, color = '#16241D') => {
+      ctx.fillStyle = color;
+      ctx.font = `${bold ? '800' : '600'} ${bold ? 28 : 24}px "JetBrains Mono", "IBM Plex Sans Thai", monospace`;
       ctx.textAlign = 'left';
-
-      setPosterPreviewFromCanvas(canvas, `matcha_wrapped_story_${localDate}.png`);
+      ctx.fillText(label, rx + 58, yPos);
+      ctx.textAlign = 'right';
+      ctx.fillText(val, rx + rw - 58, yPos);
     };
 
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => drawStory(img);
-    img.onerror = () => drawStory(null);
-    img.src = '/assets/logo-matcha.jpg';
+    drawRow(`MATCHA POWDER (${cupGrams}g)`, `฿${fmt(powderOnly, 2)}`, ry + 506);
+    drawRow('MILK / MIXER & ICE', `฿${fmt(addonCost, 2)}`, ry + 562);
+    drawRow('CAFFEINE / L-THEANINE', `${Math.round(cupGrams * 32)}mg / ${Math.round(cupGrams * 20)}mg`, ry + 618, false, '#2F5D46');
+    drawRow('STASH REMAINING', `${fmt(m.totalGrams, 0)}g (${fmt(m.estCups, 0)} cups)`, ry + 674, false, '#526259');
+
+    drawDash(ry + 720);
+
+    drawRow('HOME BREW TOTAL', `฿${fmt(cupCost, 2)}`, ry + 786, true, '#16241D');
+    drawRow('AVG CAFE PRICE', `฿${fmt(cafePrice, 2)}`, ry + 840, false, '#7A8780');
+
+    // Green Highlight Savings Stamp Box
+    drawRoundedRect(ctx, rx + 56, ry + 882, rw - 112, 118, 20);
+    ctx.fillStyle = '#E4F4EB';
+    ctx.fill();
+    ctx.strokeStyle = '#2C6147';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#14532D';
+    ctx.font = '800 34px "Plus Jakarta Sans", "IBM Plex Sans Thai", sans-serif';
+    ctx.fillText(`YOU SAVED ฿${fmt(savedCup, 2)} THIS CUP ✨`, 540, ry + 936);
+    ctx.font = '600 22px "IBM Plex Sans Thai", sans-serif';
+    ctx.fillText(`ชงเองฟินกว่า • ประหยัดกว่าคาเฟ่ ~฿${m.saveMin}–฿${m.saveMax}/แก้ว`, 540, ry + 976);
+
+    // Circular Vintage Stamp
+    ctx.save();
+    ctx.translate(rx + rw - 148, ry + 1105);
+    ctx.rotate(-0.18);
+    ctx.strokeStyle = 'rgba(44, 97, 71, 0.65)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, 0, 62, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(44, 97, 71, 0.85)';
+    ctx.font = '800 17px "JetBrains Mono", monospace';
+    ctx.fillText('CALM FOCUS', 0, -6);
+    ctx.fillText('APPROVED', 0, 18);
+    ctx.restore();
+
+    // Crisp Stylized Barcode
+    const barY = ry + 1150;
+    const barPattern = [4, 2, 6, 2, 3, 5, 2, 2, 7, 3, 2, 5, 4, 2, 6, 3, 2, 4, 5, 2, 3, 6, 2, 4, 3, 5, 2, 6, 2, 3, 5, 2, 4, 3];
+    let bx = rx + 125;
+    ctx.fillStyle = '#16241D';
+    barPattern.forEach((w, idx) => {
+      if (idx % 2 === 0) ctx.fillRect(bx, barY, w * 4.5, 92);
+      bx += w * 4.5 + 4;
+    });
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#526259';
+    ctx.font = '600 20px "JetBrains Mono", monospace';
+    ctx.fillText('* MATCHA-STUDIO-2026 *', 540, barY + 126);
+
+    // Subtle bottom link
+    ctx.fillStyle = '#F6E9CC';
+    ctx.font = '700 24px "JetBrains Mono", monospace';
+    ctx.fillText('evematchastock.vercel.app', 540, 1795);
+    ctx.textAlign = 'left';
+
+    setPosterPreviewFromCanvas(canvas, `matcha_receipt_${localDate}.png`);
+  }
+
+  // Template 2: Aesthetic Matcha Personality & Lineup Story (9:16 IG Story)
+  async function renderPersonaStoryTemplate(bgImg, crestImg) {
+    const m = E.calcPortfolioMetrics(state.inventory, state.settings);
+    const p = E.calcMatchaPersona(state.inventory, state.settings);
+    const localDate = E.formatLocalIsoDate(new Date());
+    const brandTitle = (state.settings.profileName || 'EVE MATCHA').trim().toUpperCase();
+
+    const canvas = document.createElement('canvas');
+    canvas.width = 1080;
+    canvas.height = 1920;
+    const ctx = canvas.getContext('2d');
+
+    // Deep editorial dark forest background
+    ctx.fillStyle = '#0F2218';
+    ctx.fillRect(0, 0, 1080, 1920);
+
+    // Top 56% Full-Bleed Matcha Photography with Smooth Editorial Fade
+    if (bgImg) {
+      drawImageCover(ctx, bgImg, 0, 0, 1080, 1080);
+      const fade = ctx.createLinearGradient(0, 0, 0, 1090);
+      fade.addColorStop(0, 'rgba(12, 26, 19, 0.45)');
+      fade.addColorStop(0.55, 'rgba(15, 34, 24, 0.22)');
+      fade.addColorStop(0.88, 'rgba(15, 34, 24, 0.92)');
+      fade.addColorStop(1, '#0F2218');
+      ctx.fillStyle = fade;
+      ctx.fillRect(0, 0, 1080, 1090);
+    }
+
+    // Top-left Studio Badge + Top-right Persona Pill
+    if (crestImg) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(106, 114, 34, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.drawImage(crestImg, 72, 80, 68, 68);
+      ctx.restore();
+    }
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#F6E9CC';
+    ctx.font = '700 24px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(brandTitle, 158, 122, 500);
+
+    drawRoundedRect(ctx, 680, 82, 330, 62, 31);
+    ctx.fillStyle = 'rgba(15, 34, 24, 0.72)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(223, 193, 132, 0.55)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#F2D28B';
+    ctx.font = '700 22px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(p.badge, 845, 121, 300);
+
+    // Editorial Persona Title over bottom of photo
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#DFC184';
+    ctx.font = '700 24px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('MY MATCHA PERSONALITY', 76, 865);
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = 'italic 700 72px "Cormorant Garamond", Georgia, serif';
+    ctx.fillText(p.titleEn, 76, 946, 928);
+
+    ctx.fillStyle = '#A7DFB9';
+    ctx.font = '700 34px "IBM Plex Sans Thai", sans-serif';
+    ctx.fillText(p.titleTh, 76, 1008, 928);
+
+    ctx.fillStyle = '#DCE7E0';
+    ctx.font = '500 25px "IBM Plex Sans Thai", sans-serif';
+    ctx.fillText(p.subtitleTh, 76, 1054, 928);
+
+    // Origin DNA Bar (Yame vs Uji)
+    drawRoundedRect(ctx, 76, 1106, 928, 138, 26);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(223, 193, 132, 0.25)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.fillStyle = '#DFC184';
+    ctx.font = '700 20px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('TASTE ORIGIN DNA', 112, 1152);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '700 22px "JetBrains Mono", monospace';
+    ctx.fillText(`YAME ${p.yamePct}%  •  UJI ${p.ujiPct}%`, 968, 1152);
+
+    // DNA Progress Segmented Bar (clipped inside pill)
+    const barX = 112, barY = 1180, barW = 856, barH = 26;
+    ctx.save();
+    drawRoundedRect(ctx, barX, barY, barW, barH, 13);
+    ctx.fillStyle = 'rgba(255,255,255,0.12)';
+    ctx.fill();
+    ctx.clip();
+    const yW = Math.round(barW * (p.yamePct / 100));
+    const uW = Math.round(barW * (p.ujiPct / 100));
+    if (yW > 0) {
+      ctx.fillStyle = '#DFC184';
+      ctx.fillRect(barX, barY, yW, barH);
+    }
+    if (uW > 0) {
+      ctx.fillStyle = '#52B788';
+      ctx.fillRect(barX + yW, barY, uW, barH);
+    }
+    ctx.restore();
+
+    // Top 3 Signature Matcha Lineup
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#DFC184';
+    ctx.font = '700 22px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('MY SIGNATURE LINEUP', 76, 1312);
+
+    const lineup = p.topLineup.length ? p.topLineup : [{ name: 'Add your favorite matcha', origin: 'Japan', tier: 'Ceremonial' }];
+    lineup.forEach((item, idx) => {
+      const ly = 1344 + idx * 96;
+      drawRoundedRect(ctx, 76, ly, 928, 78, 20);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
+      ctx.fill();
+      ctx.fillStyle = '#DFC184';
+      ctx.font = '800 26px "JetBrains Mono", monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText(`0${idx + 1}`, 110, ly + 48);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = '700 28px "Plus Jakarta Sans", "IBM Plex Sans Thai", sans-serif';
+      ctx.fillText(item.name.length > 26 ? item.name.slice(0, 25) + '…' : item.name, 174, ly + 48);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#9DB8AA';
+      ctx.font = '600 22px "JetBrains Mono", monospace';
+      ctx.fillText(String(item.origin || 'Uji').toUpperCase(), 968, ly + 47);
+    });
+
+    // Bottom Flex Pill: Stash + Cafe Savings
+    drawRoundedRect(ctx, 76, 1662, 928, 126, 26);
+    ctx.fillStyle = '#E5C88B';
+    ctx.fill();
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#12261C';
+    ctx.font = '800 32px "JetBrains Mono", "IBM Plex Sans Thai", monospace';
+    ctx.fillText(`${fmt(m.estCups, 0)} แก้วพร้อมชง  •  ฿${fmt(m.latteCost, 2)} / Latte`, 540, 1718);
+    ctx.font = '700 23px "IBM Plex Sans Thai", sans-serif';
+    ctx.fillText(`ประหยัดกว่าคาเฟ่ ฿${m.saveMin}–฿${m.saveMax}/แก้ว  •  คลัง ${m.brandCount} แบรนด์ (${fmt(m.totalGrams, 0)}g)`, 540, 1760);
+
+    ctx.fillStyle = 'rgba(246, 233, 204, 0.78)';
+    ctx.font = '600 22px "JetBrains Mono", monospace';
+    ctx.fillText(`evematchastock.vercel.app  •  ${localDate}`, 540, 1852);
+    ctx.textAlign = 'left';
+
+    setPosterPreviewFromCanvas(canvas, `matcha_persona_${localDate}.png`);
+  }
+
+  // Template 3: Kinfolk / Kyoto Magazine Cover Portfolio (4:5)
+  async function renderMagazineTemplate(bgImg, crestImg) {
+    const m = E.calcPortfolioMetrics(state.inventory, state.settings);
+    const localDate = E.formatLocalIsoDate(new Date());
+    const brandTitle = (state.settings.profileName || 'EVE MATCHA').trim().toUpperCase();
+
+    const canvas = document.createElement('canvas');
+    canvas.width = 1080;
+    canvas.height = 1350;
+    const ctx = canvas.getContext('2d');
+
+    // Warm Cream Paper Base
+    ctx.fillStyle = '#F7F3E9';
+    ctx.fillRect(0, 0, 1080, 1350);
+
+    // Top Editorial Photograph Framed Cleanly
+    ctx.save();
+    drawRoundedRect(ctx, 48, 48, 984, 590, 32);
+    ctx.clip();
+    if (bgImg) {
+      drawImageCover(ctx, bgImg, 48, 48, 984, 590);
+      const grad = ctx.createLinearGradient(0, 260, 0, 640);
+      grad.addColorStop(0, 'rgba(15, 34, 24, 0.08)');
+      grad.addColorStop(1, 'rgba(15, 34, 24, 0.78)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(48, 48, 984, 590);
+    } else {
+      ctx.fillStyle = '#1A3628';
+      ctx.fillRect(48, 48, 984, 590);
+    }
+    ctx.restore();
+
+    // Title Over Bottom of Photo
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#F2D28B';
+    ctx.font = '700 22px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(`${brandTitle}  •  ISSUE ${localDate.slice(0, 4)}`, 92, 520);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = 'italic 700 68px "Cormorant Garamond", Georgia, serif';
+    ctx.fillText('Kyoto Matcha Archive', 92, 594);
+
+    if (crestImg) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(960, 560, 42, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.drawImage(crestImg, 918, 518, 84, 84);
+      ctx.restore();
+    }
+
+    // 4 Clean Editorial Metric Blocks on Cream Paper
+    const blocks = [
+      ['TOTAL STASH', `${fmt(m.totalGrams, 0)}g`, `${m.brandCount} Brands`],
+      ['READY CUPS', `${fmt(m.estCups, 0)}`, `${state.settings.gramsPerCup}g / cup`],
+      ['AVG COST', `฿${fmt(m.avgPerGram, 2)}`, 'per gram'],
+      ['HOME LATTE', `฿${fmt(m.latteCost, 0)}`, `Save ฿${m.saveMin}–${m.saveMax}`]
+    ];
+    blocks.forEach((b, i) => {
+      const bx = 56 + i * 246;
+      const by = 682;
+      drawRoundedRect(ctx, bx, by, 228, 168, 22);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fill();
+      ctx.strokeStyle = '#E2D9C8';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#738279';
+      ctx.font = '700 17px "Plus Jakarta Sans", sans-serif';
+      ctx.fillText(b[0], bx + 22, by + 44);
+      ctx.fillStyle = '#163325';
+      ctx.font = '800 42px "JetBrains Mono", monospace';
+      ctx.fillText(b[1], bx + 22, by + 102, 184);
+      ctx.fillStyle = '#2C6147';
+      ctx.font = '600 19px "IBM Plex Sans Thai", sans-serif';
+      ctx.fillText(b[2], bx + 22, by + 142, 184);
+    });
+
+    // 3-Tier Editorial Bars on Deep Forest Card
+    drawRoundedRect(ctx, 56, 886, 968, 356, 28);
+    ctx.fillStyle = '#142D21';
+    ctx.fill();
+    ctx.fillStyle = '#DFC184';
+    ctx.font = '700 22px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('3-TIER COLLECTION MIX', 98, 944);
+
+    const totalG = Math.max(1, m.totalGrams);
+    const barCols = ['#52B788', '#DFC184', '#C084FC'];
+    Object.entries(m.tiers).forEach(([tName, info], i) => {
+      const y = 1006 + i * 76;
+      const pct = Math.round((info.grams / totalG) * 100);
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = '700 24px "Plus Jakarta Sans", sans-serif';
+      ctx.fillText(tName, 98, y);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#F2D28B';
+      ctx.font = '700 24px "JetBrains Mono", monospace';
+      ctx.fillText(`${fmt(info.grams, 0)}g (${pct}%)`, 982, y);
+      drawRoundedRect(ctx, 98, y + 14, 884, 16, 8);
+      ctx.fillStyle = 'rgba(255,255,255,0.12)';
+      ctx.fill();
+      if (pct > 0) {
+        drawRoundedRect(ctx, 98, y + 14, Math.max(20, Math.round(884 * (pct / 100))), 16, 8);
+        ctx.fillStyle = barCols[i];
+        ctx.fill();
+      }
+    });
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#526259';
+    ctx.font = '600 21px "JetBrains Mono", monospace';
+    ctx.fillText(`evematchastock.vercel.app  •  ${localDate}`, 540, 1298);
+    ctx.textAlign = 'left';
+
+    setPosterPreviewFromCanvas(canvas, `matcha_magazine_${localDate}.png`);
+  }
+
+  async function renderActivePosterPreview() {
+    document.getElementById('btnTemplateReceipt')?.classList.toggle('active', activePosterTemplate === 'receipt');
+    document.getElementById('btnTemplatePersona')?.classList.toggle('active', activePosterTemplate === 'persona');
+    document.getElementById('btnTemplateMagazine')?.classList.toggle('active', activePosterTemplate === 'magazine');
+    const bgSrc = customPosterBgDataUrl || '/assets/hero-matcha.jpg';
+    const [bgImg, crestImg] = await Promise.all([loadImageAsync(bgSrc), loadImageAsync('/assets/logo-matcha.jpg')]);
+    if (activePosterTemplate === 'persona') await renderPersonaStoryTemplate(bgImg, crestImg);
+    else if (activePosterTemplate === 'magazine') await renderMagazineTemplate(bgImg, crestImg);
+    else await renderReceiptStoryTemplate(bgImg, crestImg);
   }
 
   document.getElementById('btnExportPosterPng')?.addEventListener('click', () => {
     document.getElementById('exportPosterModal')?.classList.remove('hidden');
-    renderWrappedStoryPreview();
+    renderActivePosterPreview();
   });
   document.getElementById('btnCloseExportModal')?.addEventListener('click', () => {
     document.getElementById('exportPosterModal')?.classList.add('hidden');
   });
-  document.getElementById('btnDownloadWrappedStory')?.addEventListener('click', renderWrappedStoryPreview);
-  document.getElementById('btnDownloadPortfolioCard')?.addEventListener('click', renderPortfolioCardPreview);
+  document.getElementById('btnTemplateReceipt')?.addEventListener('click', () => { activePosterTemplate = 'receipt'; renderActivePosterPreview(); });
+  document.getElementById('btnTemplatePersona')?.addEventListener('click', () => { activePosterTemplate = 'persona'; renderActivePosterPreview(); });
+  document.getElementById('btnTemplateMagazine')?.addEventListener('click', () => { activePosterTemplate = 'magazine'; renderActivePosterPreview(); });
+
+  document.getElementById('posterCustomBgInput')?.addEventListener('change', (e) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      customPosterBgDataUrl = String(ev.target?.result || '');
+      document.getElementById('btnResetPosterBg')?.classList.remove('hidden');
+      renderActivePosterPreview();
+      showToast('เปลี่ยนรูปพื้นหลังเป็นแก้วของคุณแล้ว! ✨');
+    };
+    reader.readAsDataURL(f);
+    e.target.value = '';
+  });
+  document.getElementById('btnResetPosterBg')?.addEventListener('click', () => {
+    customPosterBgDataUrl = null;
+    document.getElementById('btnResetPosterBg')?.classList.add('hidden');
+    renderActivePosterPreview();
+  });
 
   // Synchronous user-gesture Share Sheet (triggers native iOS "Save Image" to Photos!)
   document.getElementById('btnSharePreviewPng')?.addEventListener('click', async () => {
@@ -3337,7 +3643,7 @@
       try {
         await navigator.share({
           files: [preparedPosterFile],
-          title: 'Matcha Master Summary'
+          title: 'Matcha Master Studio'
         });
         showToast('เปิดหน้าต่างแชร์/บันทึกลงรูปภาพแล้ว! 📸');
         return;

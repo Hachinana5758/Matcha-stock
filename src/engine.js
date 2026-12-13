@@ -637,6 +637,83 @@
     };
   }
 
+  function calcMatchaPersona(items, settings) {
+    const list = Array.isArray(items) ? items : [];
+    if (!list.length) {
+      return {
+        titleEn: 'THE MATCHA EXPLORER',
+        titleTh: 'นักสำรวจโลกมัทฉะมือใหม่',
+        subtitleTh: 'กำลังเริ่มต้นคลังมัทฉะส่วนตัวสไตล์ Kyoto Tea Salon',
+        badge: '✨ NEW COLLECTOR',
+        yamePct: 0,
+        ujiPct: 0,
+        otherPct: 0,
+        topLineup: []
+      };
+    }
+    let yameG = 0;
+    let ujiG = 0;
+    let otherG = 0;
+    let specialG = 0;
+    let totalG = 0;
+    list.forEach((m) => {
+      const g = Math.max(0, safeNum(m.initialGrams, safeNum(m.grams, 0)));
+      totalG += g;
+      if (m.origin === 'Yame') yameG += g;
+      else if (m.origin === 'Uji') ujiG += g;
+      else otherG += g;
+      if (m.tier === 'Tasting / Special') specialG += g;
+    });
+    const denom = Math.max(1, totalG);
+    const yamePct = Math.round((yameG / denom) * 100);
+    const ujiPct = Math.round((ujiG / denom) * 100);
+    const otherPct = Math.max(0, 100 - yamePct - ujiPct);
+    const specialPct = Math.round((specialG / denom) * 100);
+
+    let persona = {
+      titleEn: 'THE DAILY RITUALIST',
+      titleTh: 'สายชงมัทฉะประจำวันตัวจริง',
+      subtitleTh: 'บาลานซ์ความอร่อยกับความคุ้มค่า ชงเองอร่อยกว่าคาเฟ่ทุกเช้า',
+      badge: '🍵 DAILY CONNOISSEUR'
+    };
+    if (specialPct >= 30 || list.length >= 10 && specialG >= 90) {
+      persona = {
+        titleEn: 'THE CEREMONIAL COLLECTOR',
+        titleTh: 'นักสะสมมัทฉะระดับ Kyoto Salon',
+        subtitleTh: 'คลังชาครบทุกเฉด ตั้งแต่ Daily Latte จนถึงเกรดพิธีการหายาก',
+        badge: '👑 GRAND COLLECTOR'
+      };
+    } else if (yamePct >= 45) {
+      persona = {
+        titleEn: 'THE YAME NUTTY MUSE',
+        titleTh: 'สาย Yame โทนถั่วคั่วครีมมี่',
+        subtitleTh: 'หลงใหลกลิ่นนัตตี้หอมมัน ที่เข้ากับนมสดและน้ำมะพร้าวที่สุด',
+        badge: '🥜 YAME LOVER'
+      };
+    } else if (ujiPct >= 45) {
+      persona = {
+        titleEn: 'THE UJI UMAMI PURIST',
+        titleTh: 'สาย Uji อูมามิละมุนลึก',
+        subtitleTh: 'พิถีพิถันทุกองศาน้ำอุ่น หลงรักความหวานปลายและโฟมเนียนละเอียด',
+        badge: '🌿 UJI PURIST'
+      };
+    }
+
+    const topLineup = [...list]
+      .sort((a, b) => {
+        const scoreA = calcTastingOverallScore(a.tasting) || 0;
+        const scoreB = calcTastingOverallScore(b.tasting) || 0;
+        if (scoreB !== scoreA) return scoreB - scoreA;
+        const pgA = a.initialGrams > 0 ? a.paidThb / a.initialGrams : 0;
+        const pgB = b.initialGrams > 0 ? b.paidThb / b.initialGrams : 0;
+        return pgB - pgA;
+      })
+      .slice(0, 3)
+      .map((m) => ({ name: m.name, origin: m.origin || 'Japan', tier: m.tier }));
+
+    return { ...persona, yamePct, ujiPct, otherPct, topLineup };
+  }
+
   const engine = {
     safeNum,
     escapeHtml,
@@ -649,6 +726,7 @@
     calcStockRunwayMonths,
     calcBrewRatio,
     applyRestockLot,
+    calcMatchaPersona,
     MATCHA_BRAND_CATALOG,
     searchMatchaCatalog,
     calcPortfolioMetrics,
