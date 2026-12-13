@@ -439,6 +439,17 @@
     };
   }
 
+  function calcStockRunwayMonths(estCups, cupsPerDay = 1) {
+    const cups = Math.max(0, safeNum(estCups, 0));
+    const rate = Math.max(0.25, safeNum(cupsPerDay, 1));
+    const days = cups / rate;
+    return {
+      cupsPerDay: rate,
+      days: Math.round(days),
+      months: Number((days / 30).toFixed(1))
+    };
+  }
+
   const engine = {
     safeNum,
     escapeHtml,
@@ -448,6 +459,7 @@
     addMonthsLocalIsoDate,
     inferDrinkType,
     calcBrewCupCost,
+    calcStockRunwayMonths,
     MATCHA_BRAND_CATALOG,
     calcPortfolioMetrics,
     calcDealEvaluation,

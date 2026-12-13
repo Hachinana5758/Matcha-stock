@@ -19,6 +19,7 @@
     cafeMaxThb: 180,
     cafeAvgThb: 155,
     maxOpenTins: 2,
+    cupsPerDay: 1,
     freshnessDays: 60,
     caffeineCapMg: 300,
     cutoffHour: 15
@@ -357,8 +358,14 @@
     setT('costLatte', `฿${fmt(m.latteCost, 2)}`);
     setT('costCoconut', `฿${fmt(m.coconutCost, 2)}`);
     setT('costCafeSavings', `฿${m.saveMin} – ฿${m.saveMax} / แก้ว`);
-    setT('estMonths1Cup', `~${fmt(m.estCups / 30, 1)} เดือน`);
+    const runway = E.calcStockRunwayMonths(m.estCups, state.settings.cupsPerDay);
+    setT('runwayRateLabel', `ระยะเวลาดื่ม (${runway.cupsPerDay} แก้ว/วัน)`);
+    setT('estMonths1Cup', `~${fmt(runway.months, 1)} เดือน`);
+    setT('estDaysRunway', `~${fmt(runway.days, 0)} วัน`);
     setT('openTinsStat', `${m.openCount} / ${state.settings.maxOpenTins} กระปุก`);
+    document.querySelectorAll('.rate-chip').forEach((btn) => {
+      btn.classList.toggle('active', Number(btn.dataset.cupsRate) === Number(runway.cupsPerDay));
+    });
     setT('donutCenterGrams', `${fmt(m.totalGrams, 0)} g`);
     setT('brandCostAvgPill', `เฉลี่ย ฿${fmt(m.avgPerGram, 2)}/g`);
 
@@ -386,12 +393,12 @@
       const todayIso = E.formatLocalIsoDate(now);
       hmGrid.innerHTML = heatmap.map((d) => {
         const isToday = d.date === todayIso;
-        const tip = `${formatThaiDate(d.date)} • ${d.count > 0 ? `${d.count} แก้ว (${d.grams}g)` : 'ไม่ได้ชง'}`;
+        const tip = `${formatThaiDate(d.date)} • ${d.count > 0 ? `${d.count} แก้ว (${d.grams}g)` : 'ไม่ได้ชง'} — แตะเพื่อแก้ไข`;
         return `
-          <div class="heat-cell heat-l${d.level} ${isToday ? 'heat-today' : ''}" title="${esc(tip)}">
+          <button type="button" data-cal-date="${esc(d.date)}" class="heat-cell heat-l${d.level} ${isToday ? 'heat-today' : ''}" title="${esc(tip)}" aria-label="${esc(tip)}">
             <span class="font-mono-num leading-none">${d.dayNum}</span>
-            ${d.count > 0 ? `<span class="text-[8px] opacity-85 leading-none mt-0.5">${d.count}🍵</span>` : ''}
-          </div>
+            ${d.count > 0 ? `<span class="text-[8px] opacity-90 leading-none mt-0.5">${d.count}🍵</span>` : ''}
+          </button>
         `;
       }).join('');
     }
@@ -1332,6 +1339,8 @@
     document.getElementById('cfgCutoffHour').value = state.settings.cutoffHour || 15;
     const maxOpenEl = document.getElementById('cfgMaxOpenTins');
     if (maxOpenEl) maxOpenEl.value = state.settings.maxOpenTins || 2;
+    const cupsDayEl = document.getElementById('cfgCupsPerDay');
+    if (cupsDayEl) cupsDayEl.value = state.settings.cupsPerDay || 1;
 
     const byChan = {};
     const byOrigin = {};
@@ -1413,71 +1422,138 @@
   }
 
   // ==================== BREW & UNDO ACTIONS ====================
-  function undoBrewLog(logId) {
-    const idx = state.brewLogs.findIndex((l) => l.id === logId);
-    if (idx === -1) return;
-    const [removed] = state.brewLogs.splice(idx, 1);
-    const item = state.inventory.find((m) => m.id === removed.matchaId);
-    if (item) {
-      item.grams = E.restoreBrewGrams(item.grams, item.initialGrams, removed.gramsUsed);
-      if (item.grams > 0 && item.status === 'empty') {
-        item.status = removed.prevStatus || 'opened';
-      } else if (removed.prevStatus && removed.prevStatus !== 'opened' && item.grams >= item.initialGrams) {
-        item.status = removed.prevStatus;
-        item.openedAt = removed.prevOpenedAt || null;
+  function undoBrewLogs(logIds, { silent = false } = {}) {
+    const ids = Array.isArray(logIds) ? logIds : [logIds];
+    let restoredGrams = 0;
+    let lastName = '';
+    ids.forEach((logId) => {
+      const idx = state.brewLogs.findIndex((l) => l.id === logId);
+      if (idx === -1) return;
+      const [removed] = state.brewLogs.splice(idx, 1);
+      lastName = removed.matchaName;
+      if (!removed.noStockDeduct && removed.matchaId) {
+        const item = state.inventory.find((m) => m.id === removed.matchaId);
+        if (item) {
+          item.grams = E.restoreBrewGrams(item.grams, item.initialGrams, removed.gramsUsed);
+          restoredGrams += E.safeNum(removed.gramsUsed, 0);
+          if (item.grams > 0 && item.status === 'empty') {
+            item.status = removed.prevStatus || 'opened';
+          } else if (removed.prevStatus && removed.prevStatus !== 'opened' && item.grams >= item.initialGrams) {
+            item.status = removed.prevStatus;
+            item.openedAt = removed.prevOpenedAt || null;
+          }
+        }
       }
-    }
+    });
     saveState();
     renderTab(activeTab);
-    showToast(`คืนสต็อก ${removed.matchaName} (+${fmt(removed.gramsUsed, 1)}g) เรียบร้อยแล้ว`, 'amber');
+    if (!silent && lastName) {
+      showToast(
+        restoredGrams > 0
+          ? `ลบรายการและคืนสต็อก ${lastName} (+${fmt(restoredGrams, 1)}g) เรียบร้อยแล้ว`
+          : `ลบรายการ ${lastName} ออกจากปฏิทินแล้ว`,
+        'amber'
+      );
+    }
+  }
+  function undoBrewLog(logId) {
+    undoBrewLogs([logId]);
   }
 
-  function logBrew(matchaId, gramsUsed, drinkName, drinkType) {
+  function logBrew(matchaId, gramsUsed, drinkName, drinkType, options = {}) {
+    const cups = Math.max(1, Math.min(6, Math.round(E.safeNum(options.cups, 1))));
+    const dateStr = options.date || E.formatLocalIsoDate(new Date());
+    const resolvedType = drinkType || E.inferDrinkType(drinkName);
+
+    // Calendar-only log (no stock deduction — e.g. cafe/friend's tin)
+    if (options.noStockDeduct || matchaId === '__external__') {
+      const gPerCup = Math.max(0.5, E.safeNum(gramsUsed, state.settings.gramsPerCup));
+      const m = E.calcPortfolioMetrics(state.inventory, state.settings);
+      const costThb = E.calcBrewCupCost(m.avgPerGram || 10, gPerCup, resolvedType, state.settings);
+      const createdIds = [];
+      for (let i = 0; i < cups; i++) {
+        const logId = 'b_' + Date.now() + '_' + i + '_' + Math.floor(Math.random() * 1000);
+        createdIds.push(logId);
+        state.brewLogs.push({
+          id: logId,
+          date: dateStr,
+          matchaId: null,
+          matchaName: options.externalName || 'มัทฉะนอกคลัง / คาเฟ่',
+          drinkName: drinkName || 'Matcha Latte',
+          drinkType: resolvedType,
+          gramsUsed: gPerCup,
+          costThb,
+          noStockDeduct: true
+        });
+      }
+      saveState();
+      renderTab(activeTab);
+      if (!options.silentToast) {
+        showToast(
+          `บันทึกลงปฏิทิน ${cups} แก้ว (${formatThaiDate(dateStr)} • ไม่ตัดสต็อก)`,
+          'emerald',
+          { actionLabel: 'เลิกทำ', onAction: () => undoBrewLogs(createdIds) }
+        );
+      }
+      return createdIds;
+    }
+
     const item = state.inventory.find((m) => m.id === matchaId);
-    if (!item) return;
+    if (!item) return [];
     if (item.grams <= 0) {
       showToast('กระปุกนี้หมดแล้วครับ', 'amber');
-      return;
+      return [];
     }
-    const used = Math.min(item.grams, Math.max(0.5, E.safeNum(gramsUsed, state.settings.gramsPerCup)));
-    const prevStatus = item.status;
-    const prevOpenedAt = item.openedAt;
 
-    item.grams = E.deductBrewGrams(item.grams, used);
-    let openedNewTin = false;
-    if (item.status === 'sealed' || item.status === 'freezer') {
-      item.status = 'opened';
-      item.openedAt = new Date().toISOString();
-      openedNewTin = true;
-    }
-    if (item.grams <= 0) item.status = 'empty';
-
+    const gPerCup = Math.max(0.5, E.safeNum(gramsUsed, state.settings.gramsPerCup));
     const pg = item.initialGrams > 0 ? item.paidThb / item.initialGrams : 0;
-    const resolvedType = drinkType || E.inferDrinkType(drinkName);
-    const costThb = E.calcBrewCupCost(pg, used, resolvedType, state.settings);
-    const logId = 'b_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+    const createdIds = [];
+    let totalUsed = 0;
+    let totalCost = 0;
+    let openedNewTin = false;
 
-    state.brewLogs.push({
-      id: logId,
-      date: E.formatLocalIsoDate(new Date()),
-      matchaId: item.id,
-      matchaName: item.name,
-      drinkName: drinkName || 'Matcha Latte',
-      drinkType: resolvedType,
-      gramsUsed: used,
-      costThb,
-      prevStatus,
-      prevOpenedAt
-    });
+    for (let i = 0; i < cups; i++) {
+      if (item.grams <= 0) break;
+      const used = Math.min(item.grams, gPerCup);
+      const prevStatus = item.status;
+      const prevOpenedAt = item.openedAt;
+      item.grams = E.deductBrewGrams(item.grams, used);
+      if (item.status === 'sealed' || item.status === 'freezer') {
+        item.status = 'opened';
+        item.openedAt = new Date().toISOString();
+        openedNewTin = true;
+      }
+      if (item.grams <= 0) item.status = 'empty';
+      const costThb = E.calcBrewCupCost(pg, used, resolvedType, state.settings);
+      const logId = 'b_' + Date.now() + '_' + i + '_' + Math.floor(Math.random() * 1000);
+      createdIds.push(logId);
+      totalUsed += used;
+      totalCost += costThb;
+      state.brewLogs.push({
+        id: logId,
+        date: dateStr,
+        matchaId: item.id,
+        matchaName: item.name,
+        drinkName: drinkName || 'Matcha Latte',
+        drinkType: resolvedType,
+        gramsUsed: used,
+        costThb,
+        prevStatus,
+        prevOpenedAt
+      });
+    }
 
     saveState();
     renderTab(activeTab);
 
-    showToast(
-      `บันทึกชง ${item.name} (-${used}g • ฿${fmt(costThb, 2)}) คงเหลือ ${fmt(item.grams, 0)}g`,
-      'emerald',
-      { actionLabel: 'เลิกทำ', onAction: () => undoBrewLog(logId) }
-    );
+    if (!options.silentToast && createdIds.length) {
+      const cupLabel = createdIds.length > 1 ? ` ${createdIds.length} แก้ว` : '';
+      showToast(
+        `บันทึกชง ${item.name}${cupLabel} (-${fmt(totalUsed, 1)}g • ฿${fmt(totalCost, 2)}) คงเหลือ ${fmt(item.grams, 0)}g`,
+        'emerald',
+        { actionLabel: 'เลิกทำ', onAction: () => undoBrewLogs(createdIds) }
+      );
+    }
 
     if (openedNewTin) {
       const m = E.calcPortfolioMetrics(state.inventory, state.settings);
@@ -1485,6 +1561,7 @@
         showToast(`⚠️ เปิดพร้อมกัน ${m.openCount}/${state.settings.maxOpenTins} กระปุกแล้ว แนะนำดื่มให้ทันภายใน 1–2 เดือน`, 'amber', { duration: 4500 });
       }
     }
+    return createdIds;
   }
 
   // ==================== QUICK BREW MODAL ====================
@@ -1495,9 +1572,13 @@
     const opt = drinkSel?.options[drinkSel.selectedIndex];
     const drinkType = opt?.dataset?.dtype || 'latte';
     const g = Math.max(0.5, E.safeNum(document.getElementById('qbGramsInput')?.value, state.settings.gramsPerCup));
+    const cups = Math.max(1, Math.min(6, Math.round(E.safeNum(document.getElementById('qbCupCount')?.value, 1))));
 
     document.querySelectorAll('.gram-chip').forEach((chip) => {
       chip.classList.toggle('active', Number(chip.dataset.g) === g);
+    });
+    document.querySelectorAll('[data-qb-cups]').forEach((chip) => {
+      chip.classList.toggle('active', Number(chip.dataset.qbCups) === cups);
     });
 
     const box = document.getElementById('qbLivePreview');
@@ -1507,18 +1588,18 @@
       return;
     }
     const pg = item.initialGrams > 0 ? item.paidThb / item.initialGrams : 0;
-    const used = Math.min(item.grams, g);
-    const cupCost = E.calcBrewCupCost(pg, used, drinkType, state.settings);
-    const rem = E.deductBrewGrams(item.grams, used);
-    const saved = Math.max(0, state.settings.cafeAvgThb - cupCost);
+    const totalUsed = Math.min(item.grams, g * cups);
+    const cupCost = E.calcBrewCupCost(pg, g, drinkType, state.settings) * cups;
+    const rem = E.deductBrewGrams(item.grams, totalUsed);
+    const saved = Math.max(0, state.settings.cafeAvgThb * cups - cupCost);
     box.innerHTML = `
-      <span>ต้นทุนแก้วนี้: <strong>฿${fmt(cupCost, 2)}</strong></span>
+      <span>รวม ${cups} แก้ว (${fmt(totalUsed, 1)}g): <strong>฿${fmt(cupCost, 2)}</strong></span>
       <span>ประหยัด ~<strong>฿${fmt(saved, 0)}</strong></span>
       <span>คงเหลือ: <strong>${fmt(rem, 1)}g</strong></span>
     `;
   }
 
-  function openQuickBrewModal(preselectMatchaId = null) {
+  function openQuickBrewModal(preselectMatchaId = null, preselectDate = null) {
     const avail = state.inventory.filter((m) => m.grams > 0);
     if (!avail.length) {
       showToast('ไม่มีมัทฉะคงเหลือในคลังแล้วครับ', 'amber');
@@ -1548,8 +1629,67 @@
       '</optgroup>';
 
     document.getElementById('qbGramsInput').value = state.settings.gramsPerCup;
+    if (document.getElementById('qbCupCount')) document.getElementById('qbCupCount').value = '1';
+    if (document.getElementById('qbDateInput')) document.getElementById('qbDateInput').value = preselectDate || E.formatLocalIsoDate(new Date());
     updateQuickBrewPreview();
     document.getElementById('quickBrewModal').classList.remove('hidden');
+  }
+
+  // ==================== EDITABLE CALENDAR DAY MODAL ====================
+  function renderCalendarDayModal(dateIso) {
+    document.getElementById('calSelectedDate').value = dateIso;
+    document.getElementById('calDayModalTitle').textContent = `📅 ปฏิทินชงวันที่ ${formatThaiDate(dateIso)}`;
+
+    const dayLogs = state.brewLogs.filter((l) => l.date === dateIso);
+    const totalG = dayLogs.reduce((s, l) => s + E.safeNum(l.gramsUsed, 0), 0);
+    const cafMg = Math.round(totalG * 32);
+    document.getElementById('calDaySummary').textContent = `${dayLogs.length} แก้ว • ${fmt(totalG, 1)} g • คาเฟอีน ~${cafMg} mg`;
+
+    const listEl = document.getElementById('calDayLogList');
+    if (listEl) {
+      listEl.innerHTML = dayLogs.length
+        ? dayLogs.map((log, idx) => `
+            <div class="flex items-center justify-between gap-2 rounded-xl px-3 py-2" style="background-color: var(--bg-subtle);">
+              <div class="min-w-0">
+                <div class="font-bold truncate">แก้วที่ ${idx + 1}: ${esc(log.matchaName)}</div>
+                <div class="text-[11px]" style="color: var(--text-secondary);">
+                  ${esc(log.drinkName || 'Matcha')} • ${fmt(log.gramsUsed, 1)}g • ฿${fmt(log.costThb, 2)}${log.noStockDeduct ? ' • ไม่ตัดสต็อก' : ''}
+                </div>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button type="button" data-cal-dup="${esc(log.id)}" class="px-2 py-1 rounded-lg surface-card text-[10px] font-bold hover:opacity-80" title="เพิ่มแก้วที่ซ้ำกันอีก 1 แก้ว">+1 แก้ว</button>
+                <button type="button" data-cal-del="${esc(log.id)}" class="px-2 py-1 rounded-lg btn-danger-ghost text-[10px] font-bold">ลบ</button>
+              </div>
+            </div>
+          `).join('')
+        : '<div class="rounded-xl px-3 py-3 text-center" style="background-color: var(--bg-subtle); color: var(--text-secondary);">วันนี้ยังไม่ได้บันทึกการชง — เพิ่มแก้วด้านล่างได้เลย</div>';
+    }
+
+    const sel = document.getElementById('calMatchaSelect');
+    if (sel) {
+      const prevVal = sel.value;
+      const avail = state.inventory.filter((m) => m.grams > 0);
+      sel.innerHTML =
+        avail.map((m) => `<option value="${esc(m.id)}">${esc(m.name)} (เหลือ ${fmt(m.grams, 0)}g)</option>`).join('') +
+        '<option value="__external__">📝 บันทึกเฉพาะปฏิทิน (ไม่ตัดสต็อก / คาเฟ่)</option>';
+      if (prevVal && (prevVal === '__external__' || avail.some((m) => m.id === prevVal))) {
+        sel.value = prevVal;
+      } else {
+        const opened = avail.find((m) => m.status === 'opened');
+        if (opened) sel.value = opened.id;
+      }
+    }
+    if (document.getElementById('calGramsInput') && !document.getElementById('calGramsInput').value) {
+      document.getElementById('calGramsInput').value = state.settings.gramsPerCup;
+    }
+  }
+
+  function openCalendarDayModal(dateIso) {
+    if (!dateIso) return;
+    document.getElementById('calGramsInput').value = state.settings.gramsPerCup;
+    document.getElementById('calCupsInput').value = '1';
+    renderCalendarDayModal(dateIso);
+    document.getElementById('calendarDayModal').classList.remove('hidden');
   }
 
   // ==================== TAB SWITCHING & NAVIGATION ====================
@@ -1570,7 +1710,7 @@
   }
 
   function closeAllModals() {
-    ['matchaModal', 'quickBrewModal', 'recipeModal', 'confirmModal'].forEach((id) => {
+    ['matchaModal', 'quickBrewModal', 'calendarDayModal', 'recipeModal', 'confirmModal'].forEach((id) => {
       document.getElementById(id)?.classList.add('hidden');
     });
     pendingConfirmAction = null;
@@ -1607,10 +1747,66 @@
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') closeAllModals();
   });
-  ['matchaModal', 'quickBrewModal', 'recipeModal', 'confirmModal'].forEach((id) => {
+  ['matchaModal', 'quickBrewModal', 'calendarDayModal', 'recipeModal', 'confirmModal'].forEach((id) => {
     document.getElementById(id)?.addEventListener('click', (e) => {
       if (e.target.id === id) closeAllModals();
     });
+  });
+
+  // Variable Cups/Day Toggle Pills on Overview
+  document.querySelectorAll('.rate-chip').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.settings.cupsPerDay = Math.max(0.5, E.safeNum(btn.dataset.cupsRate, 1));
+      saveState();
+      renderOverview();
+      showToast(`ปรับอัตราการดื่มเป็น ${state.settings.cupsPerDay} แก้ว/วันแล้ว`);
+    });
+  });
+
+  // Editable 30-Day Ritual Heatmap Click -> Calendar Day Modal
+  document.getElementById('ritualHeatmapGrid')?.addEventListener('click', (e) => {
+    const tile = e.target.closest('button[data-cal-date]');
+    if (!tile) return;
+    openCalendarDayModal(tile.dataset.calDate);
+  });
+  document.getElementById('btnCloseCalDayModal')?.addEventListener('click', () => {
+    document.getElementById('calendarDayModal')?.classList.add('hidden');
+  });
+  document.getElementById('calDayLogList')?.addEventListener('click', (e) => {
+    const dateIso = document.getElementById('calSelectedDate')?.value;
+    const delBtn = e.target.closest('button[data-cal-del]');
+    if (delBtn) {
+      undoBrewLogs([delBtn.dataset.calDel]);
+      renderCalendarDayModal(dateIso);
+      return;
+    }
+    const dupBtn = e.target.closest('button[data-cal-dup]');
+    if (dupBtn) {
+      const log = state.brewLogs.find((l) => l.id === dupBtn.dataset.calDup);
+      if (!log) return;
+      logBrew(log.noStockDeduct ? '__external__' : log.matchaId, log.gramsUsed, log.drinkName, log.drinkType, {
+        date: dateIso,
+        cups: 1,
+        noStockDeduct: Boolean(log.noStockDeduct)
+      });
+      renderCalendarDayModal(dateIso);
+    }
+  });
+  document.getElementById('btnAddCalDayBrew')?.addEventListener('click', () => {
+    const dateIso = document.getElementById('calSelectedDate')?.value || E.formatLocalIsoDate(new Date());
+    const matchaId = document.getElementById('calMatchaSelect')?.value;
+    const drinkSel = document.getElementById('calDrinkSelect');
+    const opt = drinkSel?.options[drinkSel.selectedIndex];
+    const drinkName = drinkSel?.value || 'Matcha Latte';
+    const drinkType = opt?.dataset?.dtype || 'latte';
+    const grams = Math.max(0.5, E.safeNum(document.getElementById('calGramsInput')?.value, state.settings.gramsPerCup));
+    const cups = Math.max(1, Math.min(6, Math.round(E.safeNum(document.getElementById('calCupsInput')?.value, 1))));
+    logBrew(matchaId, grams, drinkName, drinkType, {
+      date: dateIso,
+      cups,
+      noStockDeduct: matchaId === '__external__'
+    });
+    renderCalendarDayModal(dateIso);
   });
 
   // Sub-tabs in Brew
@@ -1667,6 +1863,12 @@
       updateQuickBrewPreview();
     });
   });
+  document.querySelectorAll('[data-qb-cups]').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      document.getElementById('qbCupCount').value = chip.dataset.qbCups;
+      updateQuickBrewPreview();
+    });
+  });
   document.getElementById('btnConfirmQuickBrew')?.addEventListener('click', () => {
     const matchaId = document.getElementById('qbMatchaSelect').value;
     const drinkSel = document.getElementById('qbDrinkSelect');
@@ -1674,8 +1876,10 @@
     const drinkName = drinkSel.value || 'Matcha Latte';
     const drinkType = opt?.dataset?.dtype || 'latte';
     const grams = Math.max(0.5, E.safeNum(document.getElementById('qbGramsInput').value, state.settings.gramsPerCup));
+    const cups = Math.max(1, Math.min(6, Math.round(E.safeNum(document.getElementById('qbCupCount')?.value, 1))));
+    const date = document.getElementById('qbDateInput')?.value || E.formatLocalIsoDate(new Date());
     document.getElementById('quickBrewModal').classList.add('hidden');
-    logBrew(matchaId, grams, drinkName, drinkType);
+    logBrew(matchaId, grams, drinkName, drinkType, { cups, date });
   });
 
   // Inventory Filters & Actions
@@ -2143,6 +2347,7 @@
     state.settings.caffeineCapMg = Math.max(50, E.safeNum(document.getElementById('cfgCaffeineCap').value, 300));
     state.settings.cutoffHour = Math.max(8, Math.min(22, E.safeNum(document.getElementById('cfgCutoffHour').value, 15)));
     state.settings.maxOpenTins = Math.max(1, Math.min(10, Math.round(E.safeNum(document.getElementById('cfgMaxOpenTins')?.value, 2))));
+    state.settings.cupsPerDay = Math.max(0.5, Math.min(6, E.safeNum(document.getElementById('cfgCupsPerDay')?.value, 1)));
     saveState();
     renderTab(activeTab);
     showToast('อัปเดตสูตรคำนวณต้นทุนทั้งแอปเรียบร้อยแล้ว');

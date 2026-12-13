@@ -319,8 +319,8 @@
             <div class="lg:col-span-6 surface-card rounded-2xl p-5 flex flex-col justify-between gap-3">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h2 class="text-sm font-extrabold">ปฏิทินชงมัทฉะ 30 วันล่าสุด (Ritual Heatmap)</h2>
-                  <p class="text-xs" style="color: var(--text-secondary);">ยิ่งสีเขียวเข้ม ยิ่งชงบ่อย • ชี้หรือแตะแต่ละวันเพื่อดูจำนวนแก้ว</p>
+                  <h2 class="text-sm font-extrabold">ปฏิทินชงมัทฉะ 30 วันล่าสุด (แตะแต่ละวันเพื่อแก้ไขได้)</h2>
+                  <p class="text-xs" style="color: var(--text-secondary);">แตะวันไหนก็ได้เพื่อเพิ่มแก้วที่ 2, บันทึกย้อนหลัง หรือลบรายการ • ยิ่งสีเข้มยิ่งชงหลายแก้ว</p>
                 </div>
                 <div class="flex items-center gap-1.5 text-[11px] font-bold">
                   <span class="px-2.5 py-1 rounded-full badge-amber font-mono-num">🔥 <span id="streakCurrentNum">0</span> วันติด</span>
@@ -382,14 +382,22 @@
                 </div>
                 <span id="stockStatusBadge" class="text-[11px] font-bold px-2.5 py-1 rounded-full badge-amber shrink-0">ชะลอซื้อเพิ่ม</span>
               </div>
-              <div class="grid grid-cols-2 gap-3 text-xs">
-                <div class="rounded-xl p-3" style="background-color: var(--bg-subtle);">
-                  <div style="color: var(--text-secondary);">ระยะเวลาดื่ม (1 แก้ว/วัน)</div>
-                  <div id="estMonths1Cup" class="text-base font-extrabold font-mono-num mt-0.5">~5.9 เดือน</div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div class="rounded-xl p-3 space-y-1.5" style="background-color: var(--bg-subtle);">
+                  <div class="flex items-center justify-between gap-1">
+                    <span id="runwayRateLabel" style="color: var(--text-secondary);">ระยะเวลาดื่ม (1 แก้ว/วัน)</span>
+                  </div>
+                  <div id="estMonths1Cup" class="text-base font-extrabold font-mono-num">~5.9 เดือน</div>
+                  <div class="flex flex-wrap items-center gap-1 pt-0.5">
+                    <button type="button" data-cups-rate="1" class="rate-chip font-mono-num active">1 แก้ว</button>
+                    <button type="button" data-cups-rate="1.5" class="rate-chip font-mono-num">1.5 แก้ว</button>
+                    <button type="button" data-cups-rate="2" class="rate-chip font-mono-num">2 แก้ว</button>
+                  </div>
                 </div>
-                <div class="rounded-xl p-3" style="background-color: var(--bg-subtle);">
+                <div class="rounded-xl p-3 flex flex-col justify-between" style="background-color: var(--bg-subtle);">
                   <div style="color: var(--text-secondary);">กระปุกที่กำลังเปิดชิม</div>
                   <div id="openTinsStat" class="text-base font-extrabold font-mono-num mt-0.5">0 / 2 กระปุก</div>
+                  <div id="estDaysRunway" class="text-[11px] font-mono-num" style="color: var(--text-secondary);">~178 วัน</div>
                 </div>
               </div>
               <div class="flex items-center justify-between text-xs pt-1" style="color: var(--text-secondary);">
@@ -897,9 +905,13 @@
                   <label class="block font-semibold mb-1">เวลาชงแก้วสุดท้าย (น.)</label>
                   <input id="cfgCutoffHour" type="number" step="1" min="8" max="22" class="input-clean w-full rounded-xl px-3 py-2 font-mono-num" />
                 </div>
-                <div class="col-span-2">
-                  <label class="block font-semibold mb-1">โควตากระปุกที่เปิดพร้อมกันสูงสุด (กระปุก)</label>
+                <div>
+                  <label class="block font-semibold mb-1">โควตากระปุกที่เปิดพร้อมกันสูงสุด</label>
                   <input id="cfgMaxOpenTins" type="number" step="1" min="1" max="10" class="input-clean w-full rounded-xl px-3 py-2 font-mono-num" />
+                </div>
+                <div>
+                  <label class="block font-semibold mb-1">ดื่มเฉลี่ยกี่แก้ว/วัน (1, 1.5, 2)</label>
+                  <input id="cfgCupsPerDay" type="number" step="0.5" min="0.5" max="6" class="input-clean w-full rounded-xl px-3 py-2 font-mono-num" />
                 </div>
               </div>
               <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
@@ -1027,8 +1039,23 @@ create policy "allow_room_sync" on public.eve_matcha_sync
           <label class="block font-semibold mb-1">เมนูที่ชง (คำนวณต้นทุนตามเมนูจริง)</label>
           <select id="qbDrinkSelect" class="input-clean w-full rounded-xl px-3 py-2 font-semibold"></select>
         </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block font-semibold mb-1">วันที่ชง (ลงย้อนหลังได้)</label>
+            <input id="qbDateInput" type="date" class="input-clean w-full rounded-xl px-3 py-2 font-mono-num" />
+          </div>
+          <div>
+            <label class="block font-semibold mb-1">จำนวนแก้ว</label>
+            <div class="flex items-center gap-1.5">
+              <button type="button" data-qb-cups="1" class="cup-chip flex-1 py-2 text-center active">1 แก้ว</button>
+              <button type="button" data-qb-cups="2" class="cup-chip flex-1 py-2 text-center">2 แก้ว</button>
+              <button type="button" data-qb-cups="3" class="cup-chip flex-1 py-2 text-center">3 แก้ว</button>
+            </div>
+            <input id="qbCupCount" type="hidden" value="1" />
+          </div>
+        </div>
         <div>
-          <label class="block font-semibold mb-1">ปริมาณผงที่ใช้ (กรัม)</label>
+          <label class="block font-semibold mb-1">ปริมาณผงต่อแก้ว (กรัม)</label>
           <div class="flex items-center gap-2">
             <input id="qbGramsInput" type="number" step="0.5" min="0.5" value="4" class="input-clean w-24 rounded-xl px-3 py-2 font-mono-num font-bold" />
             <div class="flex flex-wrap gap-1.5">
@@ -1196,6 +1223,60 @@ create policy "allow_room_sync" on public.eve_matcha_sync
       <div class="flex justify-end gap-2">
         <button id="btnConfirmCancel" type="button" class="px-4 py-2 rounded-xl surface-card text-xs font-bold">ยกเลิก</button>
         <button id="btnConfirmOk" type="button" class="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold">ยืนยัน</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: EDIT CALENDAR DAY ==================== -->
+  <div id="calendarDayModal" role="dialog" aria-modal="true" aria-labelledby="calDayModalTitle" class="fixed inset-0 z-50 hidden bg-black/55 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="surface-card rounded-3xl w-full max-w-md max-h-[90vh] overflow-y-auto p-5 sm:p-6 space-y-4">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <h3 id="calDayModalTitle" class="text-base font-extrabold">📅 บันทึกการชงวันที่</h3>
+          <p id="calDaySummary" class="text-xs font-mono-num mt-0.5" style="color: var(--text-secondary);">0 แก้ว • 0 g</p>
+        </div>
+        <button id="btnCloseCalDayModal" type="button" class="p-1.5 rounded-lg hover:bg-black/5" aria-label="ปิด"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <input id="calSelectedDate" type="hidden" />
+
+      <!-- Existing Brews on this Day -->
+      <div class="space-y-2">
+        <div class="text-xs font-extrabold">รายการที่ชงในวันนี้</div>
+        <div id="calDayLogList" class="space-y-2 text-xs"></div>
+      </div>
+
+      <!-- Add Brew to this Day -->
+      <div class="border-t pt-3.5 space-y-2.5 text-xs" style="border-color: var(--border-hairline);">
+        <div class="font-extrabold">+ เพิ่มแก้วในวันนี้ (บันทึกแก้วที่ 2 หรือย้อนหลัง)</div>
+        <div>
+          <label class="block font-semibold mb-1">มัทฉะที่ใช้</label>
+          <select id="calMatchaSelect" class="input-clean w-full rounded-xl px-3 py-2 font-semibold"></select>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block font-semibold mb-1">เมนู</label>
+            <select id="calDrinkSelect" class="input-clean w-full rounded-xl px-2.5 py-2 font-semibold">
+              <option value="Matcha Latte" data-dtype="latte">Matcha Latte</option>
+              <option value="Usucha (ชงใส)" data-dtype="pure">Usucha (ชงใส)</option>
+              <option value="Koicha (ชงข้น)" data-dtype="pure">Koicha (ชงข้น)</option>
+              <option value="Coconut Matcha" data-dtype="coconut">Coconut Matcha</option>
+              <option value="Cold-Whisked Latte" data-dtype="latte">Cold-Whisked Latte</option>
+            </select>
+          </div>
+          <div class="grid grid-cols-2 gap-1.5">
+            <div>
+              <label class="block font-semibold mb-1">กรัม/แก้ว</label>
+              <input id="calGramsInput" type="number" step="0.5" min="0.5" value="4" class="input-clean w-full rounded-xl px-2 py-2 font-mono-num font-bold" />
+            </div>
+            <div>
+              <label class="block font-semibold mb-1">กี่แก้ว</label>
+              <input id="calCupsInput" type="number" step="1" min="1" max="6" value="1" class="input-clean w-full rounded-xl px-2 py-2 font-mono-num font-bold" />
+            </div>
+          </div>
+        </div>
+        <button id="btnAddCalDayBrew" type="button" class="w-full py-2.5 rounded-xl matcha-gradient text-white text-xs font-bold hover:opacity-95 transition">
+          + บันทึกลงปฏิทินวันนี้
+        </button>
       </div>
     </div>
   </div>

@@ -192,4 +192,11 @@ test('Empty Inventory (New Friend Start): returns zero metrics with zero NaN', (
   assert.equal(Number.isNaN(m.latteCost), false);
 });
 
+test('Stock Runway by Cups/Day: 177.5 cups = 5.9 mo (1/day), 3.9 mo (1.5/day), 3.0 mo (2/day)', () => {
+  assert.equal(E.calcStockRunwayMonths(177.5, 1).months, 5.9);
+  assert.equal(E.calcStockRunwayMonths(177.5, 1.5).months, 3.9);
+  assert.equal(E.calcStockRunwayMonths(177.5, 2).months, 3.0);
+  assert.equal(E.calcStockRunwayMonths(177.5, 0).months, 23.7); // clamped to 0.25, zero NaN
+});
+
 console.log(`\n📊 Summary: ${passed} passed, 0 failed\n`);
