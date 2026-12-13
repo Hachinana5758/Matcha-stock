@@ -27,13 +27,13 @@
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
-<body class="min-h-screen overflow-x-hidden">
+<body class="min-h-[100dvh] overflow-x-hidden">
   <!-- Mobile Drawer Backdrop -->
   <div id="mobileBackdrop" class="fixed inset-0 bg-black/45 backdrop-blur-[2px] z-40 hidden lg:hidden"></div>
 
-  <div class="flex min-h-screen">
+  <div class="flex min-h-[100dvh]">
     <!-- ==================== SIDEBAR ==================== -->
-    <aside id="appSidebar" class="fixed lg:sticky top-0 left-0 z-50 h-screen w-[264px] shrink-0 surface-card border-r flex flex-col justify-between transform -translate-x-full lg:translate-x-0 transition-transform duration-200">
+    <aside id="appSidebar" class="fixed lg:sticky inset-y-0 lg:top-0 left-0 z-50 lg:h-[100dvh] w-[264px] shrink-0 surface-card border-r flex flex-col justify-between transform -translate-x-full lg:translate-x-0 transition-transform duration-200">
       <div class="flex flex-col min-h-0 flex-1">
         <!-- Brand Header -->
         <div class="px-5 py-4 border-b flex items-center justify-between" style="border-color: var(--border-hairline);">
@@ -80,7 +80,7 @@
       </div>
 
       <!-- Sidebar Footer: Backup & Restore + Stock Summary -->
-      <div class="p-3 border-t space-y-2.5 shrink-0" style="border-color: var(--border-hairline); background-color: var(--bg-subtle);">
+      <div class="sidebar-footer-safe p-3 border-t space-y-2.5 shrink-0" style="border-color: var(--border-hairline); background-color: var(--bg-subtle);">
         <div class="grid grid-cols-2 gap-1.5">
           <button id="btnExportJson" type="button" class="relative flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl matcha-gradient text-white text-[11px] font-bold hover:opacity-95 transition">
             <i data-lucide="download" class="w-3.5 h-3.5 shrink-0"></i>
@@ -1159,8 +1159,8 @@ create policy "allow_room_sync" on public.eve_matcha_sync
   </nav>
 
   <!-- ==================== MODAL: QUICK BREW ==================== -->
-  <div id="quickBrewModal" role="dialog" aria-modal="true" aria-labelledby="quickBrewTitle" class="fixed inset-0 z-50 hidden bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4">
-    <div class="surface-card rounded-3xl w-full max-w-md p-5 sm:p-6 space-y-4">
+  <div id="quickBrewModal" role="dialog" aria-modal="true" aria-labelledby="quickBrewTitle" class="modal-backdrop-safe fixed inset-0 z-50 hidden bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="surface-card rounded-3xl w-full max-w-md max-h-[88dvh] overflow-y-auto p-5 sm:p-6 space-y-4">
       <div class="flex items-center justify-between">
         <h3 id="quickBrewTitle" class="text-base font-extrabold">🍵 บันทึกชงแก้วนี้</h3>
         <button id="btnCloseQuickBrew" type="button" class="p-1.5 rounded-lg hover:bg-black/5" aria-label="ปิด"><i data-lucide="x" class="w-4 h-4"></i></button>
@@ -1211,8 +1211,8 @@ create policy "allow_room_sync" on public.eve_matcha_sync
   </div>
 
   <!-- ==================== MODAL: ADD / EDIT MATCHA ==================== -->
-  <div id="matchaModal" role="dialog" aria-modal="true" aria-labelledby="matchaModalTitle" class="fixed inset-0 z-50 hidden bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4">
-    <div class="surface-card rounded-3xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-5 sm:p-6 space-y-4">
+  <div id="matchaModal" role="dialog" aria-modal="true" aria-labelledby="matchaModalTitle" class="modal-backdrop-safe fixed inset-0 z-50 hidden bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="surface-card rounded-3xl w-full max-w-lg max-h-[88dvh] overflow-y-auto p-5 sm:p-6 space-y-4">
       <div class="flex items-center justify-between">
         <h3 id="matchaModalTitle" class="text-base font-extrabold">เพิ่มมัทฉะเข้าพอร์ต</h3>
         <button id="btnCloseMatchaModal" type="button" class="p-1.5 rounded-lg hover:bg-black/5" aria-label="ปิด"><i data-lucide="x" class="w-4 h-4"></i></button>
@@ -1293,8 +1293,8 @@ create policy "allow_room_sync" on public.eve_matcha_sync
   </div>
 
   <!-- ==================== MODAL: ADD / EDIT RECIPE ==================== -->
-  <div id="recipeModal" role="dialog" aria-modal="true" aria-labelledby="recipeModalTitle" class="fixed inset-0 z-50 hidden bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4">
-    <div class="surface-card rounded-3xl w-full max-w-md max-h-[90vh] overflow-y-auto p-5 space-y-3">
+  <div id="recipeModal" role="dialog" aria-modal="true" aria-labelledby="recipeModalTitle" class="modal-backdrop-safe fixed inset-0 z-50 hidden bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="surface-card rounded-3xl w-full max-w-md max-h-[88dvh] overflow-y-auto p-5 space-y-3">
       <div class="flex items-center justify-between">
         <h3 id="recipeModalTitle" class="text-base font-extrabold">เพิ่มสูตรชงส่วนตัว</h3>
         <button id="btnCloseRecipeModal" type="button" class="p-1.5 rounded-lg hover:bg-black/5" aria-label="ปิด"><i data-lucide="x" class="w-4 h-4"></i></button>
@@ -1363,8 +1363,8 @@ create policy "allow_room_sync" on public.eve_matcha_sync
   </div>
 
   <!-- ==================== MODAL: RESTOCK LOT & PRICE HISTORY ==================== -->
-  <div id="restockModal" role="dialog" aria-modal="true" aria-labelledby="restockModalTitle" class="fixed inset-0 z-50 hidden bg-black/55 backdrop-blur-[2px] flex items-center justify-center p-4">
-    <div class="surface-card rounded-3xl w-full max-w-md max-h-[90vh] overflow-y-auto p-5 sm:p-6 space-y-4">
+  <div id="restockModal" role="dialog" aria-modal="true" aria-labelledby="restockModalTitle" class="modal-backdrop-safe fixed inset-0 z-50 hidden bg-black/55 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="surface-card rounded-3xl w-full max-w-md max-h-[88dvh] overflow-y-auto p-5 sm:p-6 space-y-4">
       <div class="flex items-start justify-between gap-2">
         <div>
           <h3 id="restockModalTitle" class="text-base font-extrabold">📦 เติมสต็อก (Restock ล็อตใหม่)</h3>
@@ -1416,8 +1416,8 @@ create policy "allow_room_sync" on public.eve_matcha_sync
   </div>
 
   <!-- ==================== MODAL: EXPORT STUDIO (VIRAL IG STORY & EDITORIAL TEMPLATES) ==================== -->
-  <div id="exportPosterModal" role="dialog" aria-modal="true" aria-labelledby="exportPosterTitle" class="fixed inset-0 z-50 hidden bg-black/60 backdrop-blur-[2px] flex items-center justify-center p-4">
-    <div class="surface-card rounded-3xl w-full max-w-md max-h-[92vh] overflow-y-auto p-5 space-y-3">
+  <div id="exportPosterModal" role="dialog" aria-modal="true" aria-labelledby="exportPosterTitle" class="modal-backdrop-safe fixed inset-0 z-50 hidden bg-black/60 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="surface-card rounded-3xl w-full max-w-md max-h-[88dvh] overflow-y-auto p-5 space-y-3">
       <div class="flex items-center justify-between">
         <h3 id="exportPosterTitle" class="text-base font-extrabold">📸 การ์ดลง IG Story &amp; แชร์เพื่อน</h3>
         <button id="btnCloseExportModal" type="button" class="p-1.5 rounded-lg hover:bg-black/5" aria-label="ปิด"><i data-lucide="x" class="w-4 h-4"></i></button>
@@ -1441,7 +1441,7 @@ create policy "allow_room_sync" on public.eve_matcha_sync
 
       <!-- Real Image Preview (Long-press on iPhone to Save to Photos!) -->
       <div class="rounded-2xl p-2 flex flex-col items-center justify-center" style="background-color: var(--bg-subtle);">
-        <img id="posterPreviewImg" src="" alt="Matcha Poster Preview" class="max-h-[45vh] w-auto rounded-xl shadow-xl ring-1 ring-[#DFC184]/40 select-auto" />
+        <img id="posterPreviewImg" src="" alt="Matcha Poster Preview" class="max-h-[42dvh] w-auto rounded-xl shadow-xl ring-1 ring-[#DFC184]/40 select-auto" />
       </div>
 
       <p class="text-[11px] text-center leading-relaxed" style="color: var(--text-secondary);">
@@ -1460,8 +1460,8 @@ create policy "allow_room_sync" on public.eve_matcha_sync
   </div>
 
   <!-- ==================== MODAL: iPHONE / ANDROID PWA INSTALL GUIDE ==================== -->
-  <div id="installGuideModal" role="dialog" aria-modal="true" aria-labelledby="installGuideTitle" class="fixed inset-0 z-50 hidden bg-black/55 backdrop-blur-[2px] flex items-center justify-center p-4">
-    <div class="surface-card rounded-3xl w-full max-w-md p-5 sm:p-6 space-y-4">
+  <div id="installGuideModal" role="dialog" aria-modal="true" aria-labelledby="installGuideTitle" class="modal-backdrop-safe fixed inset-0 z-50 hidden bg-black/55 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="surface-card rounded-3xl w-full max-w-md max-h-[88dvh] overflow-y-auto p-5 sm:p-6 space-y-4">
       <div class="flex items-center justify-between">
         <h3 id="installGuideTitle" class="text-base font-extrabold">📲 เพิ่มเป็นแอปบนหน้าจอมือถือ</h3>
         <button id="btnCloseInstallGuide" type="button" class="p-1.5 rounded-lg hover:bg-black/5" aria-label="ปิด"><i data-lucide="x" class="w-4 h-4"></i></button>
@@ -1487,8 +1487,8 @@ create policy "allow_room_sync" on public.eve_matcha_sync
   </div>
 
   <!-- ==================== MODAL: EDIT CALENDAR DAY ==================== -->
-  <div id="calendarDayModal" role="dialog" aria-modal="true" aria-labelledby="calDayModalTitle" class="fixed inset-0 z-50 hidden bg-black/55 backdrop-blur-[2px] flex items-center justify-center p-4">
-    <div class="surface-card rounded-3xl w-full max-w-md max-h-[90vh] overflow-y-auto p-5 sm:p-6 space-y-4">
+  <div id="calendarDayModal" role="dialog" aria-modal="true" aria-labelledby="calDayModalTitle" class="modal-backdrop-safe fixed inset-0 z-50 hidden bg-black/55 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="surface-card rounded-3xl w-full max-w-md max-h-[88dvh] overflow-y-auto p-5 sm:p-6 space-y-4">
       <div class="flex items-start justify-between gap-2">
         <div>
           <h3 id="calDayModalTitle" class="text-base font-extrabold">📅 บันทึกการชงวันที่</h3>
@@ -1541,8 +1541,8 @@ create policy "allow_room_sync" on public.eve_matcha_sync
   </div>
 
   <!-- ==================== MODAL: FIRST-TIME FRIEND WELCOME ==================== -->
-  <div id="welcomeModal" role="dialog" aria-modal="true" aria-labelledby="welcomeModalTitle" class="fixed inset-0 z-50 hidden bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="surface-card rounded-3xl w-full max-w-md overflow-hidden shadow-2xl">
+  <div id="welcomeModal" role="dialog" aria-modal="true" aria-labelledby="welcomeModalTitle" class="modal-backdrop-safe fixed inset-0 z-50 hidden bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="surface-card rounded-3xl w-full max-w-md max-h-[88dvh] overflow-y-auto shadow-2xl">
       <div class="hero-frame relative p-6 text-center space-y-2.5">
         <img src="/assets/logo-matcha.jpg" alt="Matcha Crest" class="w-16 h-16 rounded-full mx-auto ring-2 ring-[#DFC184]/70 shadow-lg object-cover" />
         <h3 id="welcomeModalTitle" class="font-editorial italic text-2xl sm:text-3xl font-bold text-white">Welcome to Matcha Studio</h3>
@@ -1559,7 +1559,7 @@ create policy "allow_room_sync" on public.eve_matcha_sync
         <div class="space-y-2.5">
           <button id="btnWelcomeStartEmpty" type="button" class="w-full p-3.5 rounded-2xl matcha-gradient text-white text-left hover:opacity-95 transition space-y-0.5">
             <div class="text-xs font-extrabold">✨ เริ่มคลังเปล่าของฉัน (แนะนำ)</div>
-            <div class="text-[11px] opacity-85">เริ่มจาก 0 กระปุก พร้อมสูตรชง 9 เมนูและแคตตาล็อกแบรนด์ญี่ปุ่น 30 รุ่น</div>
+            <div class="text-[11px] opacity-85">เริ่มจาก 0 กระปุก พร้อมสูตรชง 9 เมนูและแคตตาล็อกแบรนด์ญี่ปุ่น 52 รุ่น</div>
           </button>
           <button id="btnWelcomeStartDemo" type="button" class="w-full p-3.5 rounded-2xl surface-card text-left hover:opacity-90 transition space-y-0.5">
             <div class="text-xs font-extrabold">🍵 ลองเล่นด้วยพอร์ตตัวอย่าง (12 แบรนด์)</div>
