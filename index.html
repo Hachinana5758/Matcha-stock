@@ -1416,26 +1416,34 @@ create policy "allow_room_sync" on public.eve_matcha_sync
   </div>
 
   <!-- ==================== MODAL: EXPORT STUDIO (4:5 PORTFOLIO vs 9:16 IG STORY WRAPPED) ==================== -->
-  <div id="exportPosterModal" role="dialog" aria-modal="true" aria-labelledby="exportPosterTitle" class="fixed inset-0 z-50 hidden bg-black/55 backdrop-blur-[2px] flex items-center justify-center p-4">
-    <div class="surface-card rounded-3xl w-full max-w-md p-5 sm:p-6 space-y-4">
+  <div id="exportPosterModal" role="dialog" aria-modal="true" aria-labelledby="exportPosterTitle" class="fixed inset-0 z-50 hidden bg-black/60 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="surface-card rounded-3xl w-full max-w-md max-h-[92vh] overflow-y-auto p-5 space-y-3.5">
       <div class="flex items-center justify-between">
-        <h3 id="exportPosterTitle" class="text-base font-extrabold">📸 ส่งออกภาพสวยๆ สำหรับแชร์</h3>
+        <h3 id="exportPosterTitle" class="text-base font-extrabold">📸 ส่งออกภาพสวยๆ (Preview &amp; Save)</h3>
         <button id="btnCloseExportModal" type="button" class="p-1.5 rounded-lg hover:bg-black/5" aria-label="ปิด"><i data-lucide="x" class="w-4 h-4"></i></button>
       </div>
-      <div class="space-y-2.5 text-xs">
-        <button id="btnDownloadWrappedStory" type="button" class="w-full p-4 rounded-2xl matcha-gradient text-white text-left hover:opacity-95 transition space-y-1">
-          <div class="flex items-center justify-between">
-            <span class="text-sm font-extrabold">✨ IG Story "Matcha Wrapped" (9:16)</span>
-            <span class="text-[10px] font-mono-num px-2 py-0.5 rounded-full bg-white/20">1080×1920</span>
-          </div>
-          <p class="text-[11px] opacity-90">การ์ดแนวตั้งสวยระดับ Pinterest โชว์ยอดชง, เงินประหยัด, Streak วันติด, แบรนด์อันดับ 1 &amp; ปฏิทิน Heatmap</p>
+
+      <!-- Format Switcher -->
+      <div class="grid grid-cols-2 gap-1.5 p-1 rounded-2xl" style="background-color: var(--bg-subtle);">
+        <button id="btnDownloadWrappedStory" type="button" class="subtab-btn active text-center">✨ IG Story (9:16)</button>
+        <button id="btnDownloadPortfolioCard" type="button" class="subtab-btn text-center">🍵 Portfolio (4:5)</button>
+      </div>
+
+      <!-- Real Image Preview (User can also long-press on iPhone to Save to Photos!) -->
+      <div class="rounded-2xl p-2.5 flex flex-col items-center justify-center" style="background-color: var(--bg-subtle);">
+        <img id="posterPreviewImg" src="" alt="Matcha Poster Preview" class="max-h-[46vh] w-auto rounded-xl shadow-lg ring-1 ring-[#DFC184]/40 select-auto" />
+      </div>
+
+      <p class="text-[11px] text-center leading-relaxed" style="color: var(--text-secondary);">
+        📱 <strong>บน iPhone:</strong> กดปุ่ม <strong>"บันทึก / แชร์ลงรูปภาพ"</strong> แล้วเลือก <em>Save Image</em> หรือ <strong>แตะค้างที่รูปด้านบน</strong> → <em>บันทึกลงรูปภาพ</em> ได้เลยครับ
+      </p>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <button id="btnSharePreviewPng" type="button" class="py-2.5 px-3 rounded-xl matcha-gradient text-white text-xs font-bold hover:opacity-95 transition">
+          📤 บันทึก / แชร์ลงรูปภาพ
         </button>
-        <button id="btnDownloadPortfolioCard" type="button" class="w-full p-4 rounded-2xl surface-card text-left hover:opacity-90 transition space-y-1">
-          <div class="flex items-center justify-between">
-            <span class="text-sm font-extrabold">🍵 Portfolio Summary Card (4:5)</span>
-            <span class="text-[10px] font-mono-num px-2 py-0.5 rounded-full badge-emerald">1080×1350</span>
-          </div>
-          <p class="text-[11px]" style="color: var(--text-secondary);">การ์ดสรุปพอร์ตคลังมัทฉะ มูลค่ารวม ต้นทุนต่อแก้ว และสัดส่วน 3 Tier</p>
+        <button id="btnDownloadPreviewPng" type="button" class="py-2.5 px-3 rounded-xl surface-card text-xs font-bold hover:opacity-85 transition">
+          ⬇️ ดาวน์โหลดไฟล์ PNG
         </button>
       </div>
     </div>

@@ -3069,27 +3069,37 @@
   });
 
   // ==================== EXPORT STUDIO (4:5 PORTFOLIO + 9:16 IG STORY WRAPPED) ====================
-  function triggerCanvasPngDownload(canvas, filename, toastMsg) {
-    canvas.toBlob(async (blob) => {
-      if (blob && navigator.canShare) {
-        const file = new File([blob], filename, { type: 'image/png' });
-        if (navigator.canShare({ files: [file] })) {
-          try {
-            await navigator.share({ files: [file], title: 'Matcha Master Summary' });
-            showToast(toastMsg);
-            return;
-          } catch (e) {}
+  let preparedPosterDataUrl = '';
+  let preparedPosterFile = null;
+  let preparedPosterFilename = 'matcha_wrapped_story.png';
+  let preparedPosterObjectUrl = '';
+
+  function setPosterPreviewFromCanvas(canvas, filename) {
+    preparedPosterFilename = filename;
+    preparedPosterDataUrl = canvas.toDataURL('image/png');
+    preparedPosterFile = null;
+    if (preparedPosterObjectUrl) {
+      try { URL.revokeObjectURL(preparedPosterObjectUrl); } catch (e) {}
+      preparedPosterObjectUrl = '';
+    }
+    const imgEl = document.getElementById('posterPreviewImg');
+    if (imgEl) imgEl.src = preparedPosterDataUrl;
+    if (typeof canvas.toBlob === 'function') {
+      canvas.toBlob((blob) => {
+        if (!blob) return;
+        preparedPosterObjectUrl = URL.createObjectURL(blob);
+        try {
+          preparedPosterFile = new File([blob], filename, { type: 'image/png' });
+        } catch (e) {
+          preparedPosterFile = null;
         }
-      }
-      const a = document.createElement('a');
-      a.href = canvas.toDataURL('image/png');
-      a.download = filename;
-      a.click();
-      showToast(toastMsg);
-    }, 'image/png');
+      }, 'image/png');
+    }
   }
 
-  function downloadPortfolioCardPng() {
+  function renderPortfolioCardPreview() {
+    document.getElementById('btnDownloadWrappedStory')?.classList.remove('active');
+    document.getElementById('btnDownloadPortfolioCard')?.classList.add('active');
     const m = E.calcPortfolioMetrics(state.inventory, state.settings);
     const localDate = E.formatLocalIsoDate(new Date());
     const canvas = document.createElement('canvas');
@@ -3164,10 +3174,12 @@
     ctx.font = '500 22px "IBM Plex Sans Thai", sans-serif';
     ctx.fillText(`ประหยัดกว่าคาเฟ่เฉลี่ย ฿${m.saveMin} – ฿${m.saveMax} / แก้ว  •  บันทึกวันที่ ${localDate}`, 96, 1235);
 
-    triggerCanvasPngDownload(canvas, `matcha_portfolio_${localDate}.png`, '📸 ดาวน์โหลดภาพสรุปพอร์ต (4:5) เรียบร้อยแล้ว!');
+    setPosterPreviewFromCanvas(canvas, `matcha_portfolio_${localDate}.png`);
   }
 
-  function downloadWrappedStoryPng() {
+  function renderWrappedStoryPreview() {
+    document.getElementById('btnDownloadWrappedStory')?.classList.add('active');
+    document.getElementById('btnDownloadPortfolioCard')?.classList.remove('active');
     const m = E.calcPortfolioMetrics(state.inventory, state.settings);
     const now = new Date();
     const localDate = E.formatLocalIsoDate(now);
@@ -3175,7 +3187,6 @@
     const heatmap = E.buildLast30DaysHeatmap(state.brewLogs, now);
     const savedTotal = state.brewLogs.reduce((s, l) => s + Math.max(0, state.settings.cafeAvgThb - E.safeNum(l.costThb, m.latteCost)), 0);
 
-    // Find #1 most brewed brand (fallback to highest-rated or first inventory item)
     const counts = {};
     state.brewLogs.forEach((l) => { if (l.matchaName) counts[l.matchaName] = (counts[l.matchaName] || 0) + 1; });
     const topEntry = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
@@ -3195,7 +3206,6 @@
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, 1080, 1920);
 
-      // Decorative double gold frame
       ctx.strokeStyle = 'rgba(223, 193, 132, 0.45)';
       ctx.lineWidth = 3;
       ctx.strokeRect(48, 56, 984, 1808);
@@ -3203,7 +3213,6 @@
       ctx.lineWidth = 1.5;
       ctx.strokeRect(64, 72, 952, 1776);
 
-      // Kyoto Crest emblem circle
       if (crestImg) {
         ctx.save();
         ctx.beginPath();
@@ -3228,7 +3237,6 @@
       ctx.font = 'italic 700 78px "Cormorant Garamond", Georgia, serif';
       ctx.fillText('My Tea Ritual', 540, 445);
 
-      // 3 Hero Stat Boxes
       const stats = [
         ['CUPS BREWED', `${state.brewLogs.length}`, 'แก้วทั้งหมด'],
         ['SAVED VS CAFE', `฿${fmt(savedTotal, 0)}`, 'ประหยัดสะสม'],
@@ -3253,7 +3261,6 @@
         ctx.fillText(st[2], bx + 140, by + 174);
       });
 
-      // #1 Top Matcha Crown Card
       ctx.fillStyle = 'rgba(223,193,132,0.12)';
       ctx.fillRect(96, 780, 888, 220);
       ctx.strokeStyle = 'rgba(223,193,132,0.45)';
@@ -3269,7 +3276,6 @@
       ctx.font = '600 26px "IBM Plex Sans Thai", sans-serif';
       ctx.fillText(topMeta, 540, 966);
 
-      // 30-Day Mini Ritual Heatmap
       ctx.fillStyle = '#DFC184';
       ctx.font = '700 24px "Plus Jakarta Sans", sans-serif';
       ctx.fillText('30-DAY TEA RITUAL CALENDAR', 540, 1086);
@@ -3289,7 +3295,6 @@
         ctx.fillText(String(d.dayNum), cx + cellSize / 2, cy + 44);
       });
 
-      // Stock & Cost Summary Footer Strip
       ctx.fillStyle = 'rgba(255,255,255,0.06)';
       ctx.fillRect(96, 1455, 888, 175);
       ctx.strokeStyle = 'rgba(223,193,132,0.25)';
@@ -3306,7 +3311,7 @@
       ctx.fillText(`evematchastock.vercel.app  •  ${localDate}`, 540, 1775);
       ctx.textAlign = 'left';
 
-      triggerCanvasPngDownload(canvas, `matcha_wrapped_story_${localDate}.png`, '✨ ดาวน์โหลดการ์ด IG Story "Matcha Wrapped" (9:16) เรียบร้อยแล้ว!');
+      setPosterPreviewFromCanvas(canvas, `matcha_wrapped_story_${localDate}.png`);
     };
 
     const img = new Image();
@@ -3318,17 +3323,38 @@
 
   document.getElementById('btnExportPosterPng')?.addEventListener('click', () => {
     document.getElementById('exportPosterModal')?.classList.remove('hidden');
+    renderWrappedStoryPreview();
   });
   document.getElementById('btnCloseExportModal')?.addEventListener('click', () => {
     document.getElementById('exportPosterModal')?.classList.add('hidden');
   });
-  document.getElementById('btnDownloadPortfolioCard')?.addEventListener('click', () => {
-    document.getElementById('exportPosterModal')?.classList.add('hidden');
-    downloadPortfolioCardPng();
+  document.getElementById('btnDownloadWrappedStory')?.addEventListener('click', renderWrappedStoryPreview);
+  document.getElementById('btnDownloadPortfolioCard')?.addEventListener('click', renderPortfolioCardPreview);
+
+  // Synchronous user-gesture Share Sheet (triggers native iOS "Save Image" to Photos!)
+  document.getElementById('btnSharePreviewPng')?.addEventListener('click', async () => {
+    if (preparedPosterFile && navigator.share && (!navigator.canShare || navigator.canShare({ files: [preparedPosterFile] }))) {
+      try {
+        await navigator.share({
+          files: [preparedPosterFile],
+          title: 'Matcha Master Summary'
+        });
+        showToast('เปิดหน้าต่างแชร์/บันทึกลงรูปภาพแล้ว! 📸');
+        return;
+      } catch (e) {
+        if (e && e.name === 'AbortError') return;
+      }
+    }
+    showToast('แตะค้างที่รูปด้านบนแล้วเลือก "บันทึกลงรูปภาพ" หรือกดปุ่มดาวน์โหลด PNG ได้เลยครับ', 'amber', { duration: 4500 });
   });
-  document.getElementById('btnDownloadWrappedStory')?.addEventListener('click', () => {
-    document.getElementById('exportPosterModal')?.classList.add('hidden');
-    downloadWrappedStoryPng();
+
+  document.getElementById('btnDownloadPreviewPng')?.addEventListener('click', () => {
+    if (!preparedPosterDataUrl) return;
+    const a = document.createElement('a');
+    a.href = preparedPosterObjectUrl || preparedPosterDataUrl;
+    a.download = preparedPosterFilename;
+    a.click();
+    showToast(`ดาวน์โหลด ${preparedPosterFilename} แล้ว (บน iPhone อยู่ในแอป "ไฟล์ / Downloads")`);
   });
 
   // Register Offline Service Worker on HTTPS (Vercel) or localhost
