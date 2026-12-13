@@ -182,4 +182,14 @@ test('30-Day Heatmap & Brew Streak: tracks consecutive days accurately', () => {
   assert.equal(streak.brewedToday, true);
 });
 
+test('Empty Inventory (New Friend Start): returns zero metrics with zero NaN', () => {
+  const m = E.calcPortfolioMetrics([], CFG);
+  assert.equal(m.brandCount, 0);
+  assert.equal(m.totalGrams, 0);
+  assert.equal(m.totalPaid, 0);
+  assert.equal(m.avgPerGram, 0);
+  assert.equal(m.estCups, 0);
+  assert.equal(Number.isNaN(m.latteCost), false);
+});
+
 console.log(`\n📊 Summary: ${passed} passed, 0 failed\n`);

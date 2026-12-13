@@ -9,6 +9,8 @@
   const esc = E.escapeHtml;
 
   const DEFAULT_SETTINGS = {
+    profileName: 'EVE MATCHA',
+    isDemoMode: false,
     gramsPerCup: 4,
     reorderThresholdG: 200,
     milkCostThb: 12.06,
@@ -83,11 +85,11 @@
     return JSON.parse(JSON.stringify(obj));
   }
 
-  function createDefaultState() {
+  function createDefaultState(profileName = 'EVE MATCHA', isDemoMode = false) {
     return {
       inventory: clone(DEFAULT_INVENTORY),
       recipes: clone(DEFAULT_RECIPES),
-      settings: clone(DEFAULT_SETTINGS),
+      settings: { ...clone(DEFAULT_SETTINGS), profileName: (profileName || 'EVE MATCHA').trim(), isDemoMode: Boolean(isDemoMode) },
       brewLogs: [],
       notes: clone(DEFAULT_NOTES),
       favorites: { daily: '', mid: '', special: '' },
@@ -96,6 +98,20 @@
     };
   }
 
+  function createEmptyState(profileName = 'MY MATCHA') {
+    return {
+      inventory: [],
+      recipes: clone(DEFAULT_RECIPES),
+      settings: { ...clone(DEFAULT_SETTINGS), profileName: (profileName || 'MY MATCHA').trim(), isDemoMode: false },
+      brewLogs: [],
+      notes: ['ยังไม่เปิดเก็บช่องฟรีซได้ 1 ปี (พักให้หายเย็นก่อนเปิด) • เปิดแล้วเก็บตู้เย็นธรรมดาได้ 1–2 เดือน'],
+      favorites: { daily: '', mid: '', special: '' },
+      wishlist: clone(DEFAULT_WISHLIST),
+      photos: []
+    };
+  }
+
+  let isFirstVisit = false;
   function loadInitialState() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
@@ -115,7 +131,8 @@
         }
       }
     } catch (e) {}
-    return createDefaultState();
+    isFirstVisit = true;
+    return createDefaultState('EVE MATCHA', false);
   }
 
   let state = loadInitialState();
@@ -275,8 +292,15 @@
   function renderGlobalChrome() {
     const m = E.calcPortfolioMetrics(state.inventory, state.settings);
     const setT = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+    const profileName = (state.settings.profileName || 'EVE MATCHA').trim() || 'EVE MATCHA';
+    setT('sidebarBrandTitle', profileName.toUpperCase());
+    setT('heroBrandEyebrow', `${profileName.toUpperCase()} • KYOTO TEA SALON`);
     setT('sidebarStockSummary', `${fmt(m.totalGrams, 0)} g • ${m.brandCount} แบรนด์`);
     setT('sidebarOpenCount', `เปิด ${m.openCount}/${state.settings.maxOpenTins}`);
+    const demoBanner = document.getElementById('demoModeBanner');
+    if (demoBanner) {
+      demoBanner.classList.toggle('hidden', !state.settings.isDemoMode);
+    }
     updateBackupDot();
   }
 
@@ -411,7 +435,20 @@
           </div>
         `;
       } else {
-        spotEl.classList.add('hidden');
+        spotEl.classList.remove('hidden');
+        spotEl.innerHTML = `
+          <div class="flex items-center gap-3.5 min-w-0">
+            <img src="/assets/logo-matcha.jpg" alt="Matcha Crest" class="w-12 h-12 rounded-2xl ring-1 ring-[#C9A663]/50 object-cover shrink-0" />
+            <div class="min-w-0">
+              <div class="text-sm font-extrabold">เริ่มต้นคลังมัทฉะส่วนตัวของคุณ 🍵</div>
+              <div class="text-xs" style="color: var(--text-secondary);">เพิ่มมัทฉะกระปุกแรกเพื่อเริ่มคำนวณต้นทุนต่อแก้ว ติดตามความสด BBF และดูกราฟพอร์ต</div>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <button type="button" data-spotlight-add="1" class="px-4 py-2 rounded-xl matcha-gradient text-white text-xs font-bold hover:opacity-95 transition">+ เพิ่มมัทฉะกระปุกแรก</button>
+            <button type="button" data-spotlight-demo="1" class="px-3.5 py-2 rounded-xl surface-card text-xs font-bold hover:opacity-85 transition">🍵 ลองพอร์ตตัวอย่าง</button>
+          </div>
+        `;
       }
     }
 
@@ -861,6 +898,7 @@
         </div>
         <div class="flex flex-wrap items-center gap-1.5">
           <button type="button" id="btnUseRecipeTimer" data-sec="${E.safeNum(cur.whiskSec, 30)}" class="px-3 py-1.5 rounded-xl surface-card text-xs font-bold">⏱ ตั้งเวลา ${E.safeNum(cur.whiskSec, 30)}s</button>
+          <button type="button" data-share-recipe="${esc(cur.id)}" class="px-2.5 py-1.5 rounded-xl surface-card text-xs font-bold">แชร์สูตร</button>
           <button type="button" data-edit-recipe="${esc(cur.id)}" class="px-2.5 py-1.5 rounded-xl surface-card text-xs font-bold">แก้ไข</button>
           ${state.recipes.length > 1 ? `<button type="button" data-del-recipe="${esc(cur.id)}" class="px-2.5 py-1.5 rounded-xl btn-danger-ghost text-xs font-bold">ลบ</button>` : ''}
         </div>
@@ -1282,6 +1320,8 @@
   }
 
   function renderStrategy() {
+    const profEl = document.getElementById('cfgProfileName');
+    if (profEl) profEl.value = state.settings.profileName || 'EVE MATCHA';
     document.getElementById('cfgGramsPerCup').value = state.settings.gramsPerCup;
     document.getElementById('cfgReorderG').value = state.settings.reorderThresholdG;
     document.getElementById('cfgMilkCost').value = state.settings.milkCostThb;
@@ -1553,7 +1593,14 @@
   document.getElementById('btnHeroQuickBrew')?.addEventListener('click', () => openQuickBrewModal(null));
   document.getElementById('overviewSpotlightCard')?.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-spotlight-brew]');
-    if (b) openQuickBrewModal(b.dataset.spotlightBrew);
+    if (b) { openQuickBrewModal(b.dataset.spotlightBrew); return; }
+    if (e.target.closest('button[data-spotlight-add]')) { openMatchaModal(null); return; }
+    if (e.target.closest('button[data-spotlight-demo]')) {
+      state = createDefaultState(state.settings.profileName || 'MY MATCHA', true);
+      saveState();
+      renderTab(activeTab);
+      showToast('โหลดพอร์ตตัวอย่าง 12 แบรนด์แล้ว — ลองเล่นดูได้เลย!');
+    }
   });
 
   // Close modals on Escape key or backdrop click
@@ -1821,6 +1868,18 @@
       document.querySelector('.subtab-btn[data-subtab="picker"]')?.click();
       return;
     }
+    const shareBtn = e.target.closest('button[data-share-recipe]');
+    if (shareBtn) {
+      const r = state.recipes.find((x) => x.id === shareBtn.dataset.shareRecipe);
+      if (!r) return;
+      const shareText = `🍵 สูตรชงมัทฉะ: ${r.name}\n• ผงชา ${r.grams}g • น้ำ ${r.waterMl}ml • ${r.temp} • ตี ${r.whiskSec}s\n${(r.steps || []).map((s, i) => `${i + 1}. ${s}`).join('\n')}\n\nลองใช้ Matcha Studio ฟรี: ${location.origin || 'https://evematchastock.vercel.app/'}`;
+      if (navigator.share) {
+        navigator.share({ title: r.name, text: shareText }).catch(() => {});
+      } else if (navigator.clipboard) {
+        navigator.clipboard.writeText(shareText).then(() => showToast('คัดลอกสูตรชงพร้อมส่งให้เพื่อนแล้ว! 🍵')).catch(() => showToast('คัดลอกไม่สำเร็จ', 'amber'));
+      }
+      return;
+    }
     const editBtn = e.target.closest('button[data-edit-recipe]');
     if (editBtn) {
       const r = state.recipes.find((x) => x.id === editBtn.dataset.editRecipe);
@@ -2072,6 +2131,8 @@
 
   // Strategy & Settings
   document.getElementById('btnSaveSettings')?.addEventListener('click', () => {
+    const profInput = document.getElementById('cfgProfileName')?.value?.trim();
+    if (profInput) state.settings.profileName = profInput;
     state.settings.gramsPerCup = Math.max(0.5, E.safeNum(document.getElementById('cfgGramsPerCup').value, 4));
     state.settings.reorderThresholdG = Math.max(0, E.safeNum(document.getElementById('cfgReorderG').value, 200));
     state.settings.milkCostThb = Math.max(0, E.safeNum(document.getElementById('cfgMilkCost').value, 12.06));
@@ -2155,13 +2216,62 @@
   });
 
   document.getElementById('btnRequestReset')?.addEventListener('click', () => {
-    askConfirm('ยืนยันคืนค่าข้อมูลมัทฉะทั้งหมดกลับเป็นชุดตั้งต้น 12 แบรนด์ (Project 2026)?', async () => {
-      state = createDefaultState();
+    askConfirm('ยืนยันโหลดพอร์ตตัวอย่าง 12 แบรนด์ (ข้อมูลปัจจุบันในเครื่องจะถูกแทนที่)?', async () => {
+      state = createDefaultState(state.settings.profileName || 'EVE MATCHA', true);
       if (usingIndexedDbForPhotos) await S.replaceAllPhotos([]);
       saveState();
       renderTab(activeTab);
-      showToast('คืนค่าตั้งต้นเรียบร้อยแล้ว');
+      showToast('โหลดพอร์ตตัวอย่าง 12 แบรนด์เรียบร้อยแล้ว');
     });
+  });
+
+  function requestStartEmptyInventory() {
+    askConfirm('ล้างคลังมัทฉะเป็น 0 เพื่อเริ่มจดคลังส่วนตัวของคุณเองใช่ไหม? (สูตรชง 9 เมนูจะยังอยู่ครบ)', async () => {
+      state = createEmptyState(state.settings.profileName || 'MY MATCHA');
+      if (usingIndexedDbForPhotos) await S.replaceAllPhotos([]);
+      saveState();
+      renderTab(activeTab);
+      showToast('ล้างคลังเป็น 0 เรียบร้อย! กด "+ เพิ่มมัทฉะ" เพื่อใส่กระปุกแรกได้เลย 🍵');
+    });
+  }
+  document.getElementById('btnRequestEmptyStart')?.addEventListener('click', requestStartEmptyInventory);
+  document.getElementById('btnExitDemoStartFresh')?.addEventListener('click', requestStartEmptyInventory);
+
+  // Share App with Friends
+  document.getElementById('btnShareApp')?.addEventListener('click', async () => {
+    const shareUrl = location.origin && location.origin.startsWith('http') ? location.origin + '/' : 'https://evematchastock.vercel.app/';
+    const shareData = {
+      title: 'Matcha Master Studio 🍵',
+      text: 'เว็บจัดการคลังมัทฉะส่วนตัว คำนวณต้นทุนต่อแก้ว จับเวลาตีชา & เช็กดีลก่อนกดซื้อ (ข้อมูลแยกเก็บในเครื่องใครเครื่องมัน 100%)',
+      url: shareUrl
+    };
+    if (navigator.share) {
+      try { await navigator.share(shareData); return; } catch (e) {}
+    }
+    try {
+      await navigator.clipboard.writeText(`${shareData.text}\n${shareUrl}`);
+      showToast('คัดลอกลิงก์แชร์ให้เพื่อนเรียบร้อยแล้ว! ส่งทาง LINE/DM ได้เลย 🍵');
+    } catch (e) {
+      showToast(`แชร์ลิงก์: ${shareUrl}`);
+    }
+  });
+
+  // First-Time Friend Welcome Onboarding
+  document.getElementById('btnWelcomeStartEmpty')?.addEventListener('click', () => {
+    const customName = document.getElementById('welcomeProfileName')?.value?.trim() || 'MY MATCHA';
+    state = createEmptyState(customName);
+    saveState();
+    document.getElementById('welcomeModal')?.classList.add('hidden');
+    renderTab(activeTab);
+    showToast(`ยินดีต้อนรับสู่ ${customName} 🍵 กด "+ เพิ่มมัทฉะ" เพื่อเริ่มได้เลย!`);
+  });
+  document.getElementById('btnWelcomeStartDemo')?.addEventListener('click', () => {
+    const customName = document.getElementById('welcomeProfileName')?.value?.trim() || 'MY MATCHA';
+    state = createDefaultState(customName, true);
+    saveState();
+    document.getElementById('welcomeModal')?.classList.add('hidden');
+    renderTab(activeTab);
+    showToast('เปิดโหมดลองเล่นพอร์ตตัวอย่าง 12 แบรนด์แล้ว — ลองกดดูทุกแท็บได้เลย!');
   });
 
   document.getElementById('btnConfirmCancel')?.addEventListener('click', () => {
@@ -2493,7 +2603,8 @@
 
     ctx.fillStyle = '#DFC184';
     ctx.font = '700 26px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText('EVE MATCHA MASTER  •  PORTFOLIO 2026', 96, 130);
+    const posterBrand = (state.settings.profileName || 'EVE MATCHA').trim().toUpperCase();
+    ctx.fillText(`${posterBrand}  •  PORTFOLIO 2026`, 96, 130);
 
     ctx.fillStyle = '#FFFFFF';
     ctx.font = 'italic 700 66px "Cormorant Garamond", Georgia, serif';
@@ -2563,4 +2674,7 @@
   updateTimerUI();
   renderTab(activeTab);
   hydratePhotosFromIndexedDb();
+  if (isFirstVisit) {
+    document.getElementById('welcomeModal')?.classList.remove('hidden');
+  }
 })();

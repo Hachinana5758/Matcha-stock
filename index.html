@@ -3,7 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>EVE MATCHA MASTER — Portfolio • Brew • Tasting • Deals</title>
+  <title>Matcha Master Studio — Portfolio • Brew • Tasting • Deals</title>
+  <meta name="description" content="จัดการคลังมัทฉะส่วนตัว คำนวณต้นทุนต่อแก้ว จับเวลาตีชา Chasen แผนชิม 5 ด้าน และเช็กดีลก่อนกดซื้อ — เก็บข้อมูลส่วนตัวในเครื่อง 100%" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://evematchastock.vercel.app/" />
+  <meta property="og:title" content="Matcha Master Studio — คลังมัทฉะส่วนตัว สูตรชง & เช็กดีล" />
+  <meta property="og:description" content="บริหารคลังมัทฉะและวันหมดอายุ BBF คำนวณต้นทุนต่อแก้ว จับเวลาตีชา แผนชิม 5 ด้าน — ส่งต่อให้เพื่อนใช้ได้เลย ข้อมูลแยกเก็บในเครื่องใครเครื่องมัน 100%" />
+  <meta property="og:image" content="https://evematchastock.vercel.app/assets/hero-matcha.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
   <meta name="theme-color" content="#1A3628" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -33,8 +40,8 @@
           <div class="flex items-center gap-3">
             <img src="/assets/logo-matcha.jpg" alt="EVE Matcha" class="w-10 h-10 rounded-xl shadow-md ring-1 ring-[#C6A769]/40 object-cover shrink-0" />
             <div class="min-w-0">
-              <div class="text-sm font-extrabold tracking-tight truncate">EVE MATCHA</div>
-              <div class="text-[11px] font-medium" style="color: var(--text-secondary);">Master Portfolio 2026</div>
+              <div id="sidebarBrandTitle" class="text-sm font-extrabold tracking-tight truncate">EVE MATCHA</div>
+              <div class="text-[11px] font-medium" style="color: var(--text-secondary);">Kyoto Tea Salon Studio</div>
             </div>
           </div>
           <button id="btnCloseSidebar" type="button" class="lg:hidden p-1.5 rounded-lg hover:bg-black/5" aria-label="ปิดเมนู">
@@ -86,6 +93,10 @@
             <input id="importJsonInput" type="file" accept=".json" class="hidden" />
           </label>
         </div>
+        <button id="btnShareApp" type="button" class="w-full flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl surface-card text-[11px] font-bold hover:opacity-85 transition">
+          <i data-lucide="share-2" class="w-3.5 h-3.5 shrink-0 text-emerald-700 dark:text-emerald-400"></i>
+          <span>แชร์เว็บนี้ให้เพื่อนใช้</span>
+        </button>
         <div class="flex items-center justify-between text-[11px] px-1" style="color: var(--text-secondary);">
           <span id="sidebarStockSummary" class="font-mono-num font-semibold">710 g • 12 แบรนด์</span>
           <span id="sidebarOpenCount" class="font-semibold">เปิด 0/2</span>
@@ -120,6 +131,15 @@
 
         <!-- ==================== TAB 1: OVERVIEW ==================== -->
         <section id="tab-overview" class="tab-panel space-y-5">
+          <!-- Optional Demo Mode Banner for Friends -->
+          <div id="demoModeBanner" class="hidden surface-card rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 border-amber-400/50">
+            <div class="text-xs">
+              <span class="font-extrabold">🧪 โหมดลองเล่นด้วยพอร์ตตัวอย่าง (12 แบรนด์)</span>
+              <span class="ml-1.5" style="color: var(--text-secondary);">พร้อมเริ่มจดคลังมัทฉะของตัวเองเมื่อไหร่ กดล้างข้อมูลตัวอย่างได้เลย</span>
+            </div>
+            <button id="btnExitDemoStartFresh" type="button" class="px-3 py-1.5 rounded-xl matcha-gradient text-white text-xs font-bold shrink-0">✨ เริ่มคลังเปล่าของฉัน</button>
+          </div>
+
           <!-- Kyoto Editorial Hero Banner -->
           <div class="hero-frame relative rounded-3xl overflow-hidden border border-[#C9A663]/40 min-h-[250px] sm:min-h-[280px] flex flex-col justify-between">
             <img src="/assets/hero-matcha.jpg" alt="Kyoto Ceremonial Matcha" class="absolute inset-0 w-full h-full object-cover object-center scale-[1.02]" />
@@ -135,8 +155,8 @@
             <!-- Top Bar inside Hero: Brand Crest + Live Greeting -->
             <div class="relative z-10 px-5 pt-5 sm:px-7 sm:pt-6 flex flex-wrap items-center justify-between gap-2">
               <div class="inline-flex items-center gap-2.5">
-                <img src="/assets/logo-matcha.jpg" alt="EVE Crest" class="w-8 h-8 rounded-full ring-1 ring-[#DFC184]/60 shadow-md object-cover" />
-                <div class="text-[10px] font-bold tracking-[0.22em] uppercase text-[#E5C98E]">
+                <img src="/assets/logo-matcha.jpg" alt="Matcha Crest" class="w-8 h-8 rounded-full ring-1 ring-[#DFC184]/60 shadow-md object-cover" />
+                <div id="heroBrandEyebrow" class="text-[10px] font-bold tracking-[0.22em] uppercase text-[#E5C98E]">
                   EVE MATCHA • KYOTO TEA SALON
                 </div>
               </div>
@@ -839,8 +859,12 @@
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <!-- Cost Formula Settings -->
             <div class="surface-card rounded-2xl p-5 space-y-4">
-              <h2 class="text-sm font-extrabold">สูตรคำนวณต้นทุนต่อแก้ว &amp; เกณฑ์สต็อก</h2>
+              <h2 class="text-sm font-extrabold">โปรไฟล์สตูดิโอ &amp; สูตรคำนวณต้นทุน</h2>
               <div class="grid grid-cols-2 gap-3 text-xs">
+                <div class="col-span-2">
+                  <label class="block font-semibold mb-1">ชื่อสตูดิโอ / เจ้าของพอร์ต (แสดงบนแถบข้างและภาพ PNG)</label>
+                  <input id="cfgProfileName" type="text" maxlength="32" placeholder="เช่น EVE MATCHA หรือ MINT TEA BAR" class="input-clean w-full rounded-xl px-3 py-2 font-bold" />
+                </div>
                 <div>
                   <label class="block font-semibold mb-1">ผงมัทฉะต่อแก้ว (g)</label>
                   <input id="cfgGramsPerCup" type="number" step="0.5" min="0.5" class="input-clean w-full rounded-xl px-3 py-2 font-mono-num" />
@@ -945,13 +969,16 @@ create policy "allow_room_sync" on public.eve_matcha_sync
             </details>
           </div>
 
-          <!-- Danger Zone -->
+          <!-- Danger Zone & Starter Modes -->
           <div class="surface-card rounded-2xl p-5 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <div class="text-sm font-extrabold">คืนค่าข้อมูลตั้งต้น (Project 2026)</div>
-              <div class="text-xs" style="color: var(--text-secondary);">รีเซ็ตคลัง 12 แบรนด์ สูตรชง Wishlist และรูปภาพกลับเป็นค่าตั้งต้น</div>
+              <div class="text-sm font-extrabold">จัดการข้อมูลคลัง (เริ่มใหม่เปล่า / ชุดตัวอย่าง)</div>
+              <div class="text-xs" style="color: var(--text-secondary);">ข้อมูลของแต่ละคนเก็บแยกในเครื่องตัวเอง 100% — เลือกล้างเป็นคลังเปล่า หรือโหลดชุดตัวอย่าง 12 แบรนด์ได้ตลอดเวลา</div>
             </div>
-            <button id="btnRequestReset" type="button" class="px-4 py-2 rounded-xl border border-rose-400/60 btn-danger-ghost text-xs font-bold">คืนค่าตั้งต้น</button>
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="btnRequestEmptyStart" type="button" class="px-4 py-2 rounded-xl surface-card text-xs font-bold hover:opacity-85">✨ ล้างคลังเป็น 0 (เริ่มใหม่)</button>
+              <button id="btnRequestReset" type="button" class="px-4 py-2 rounded-xl border border-rose-400/60 btn-danger-ghost text-xs font-bold">โหลดชุดตัวอย่าง 12 แบรนด์</button>
+            </div>
           </div>
         </section>
       </main>
@@ -1169,6 +1196,36 @@ create policy "allow_room_sync" on public.eve_matcha_sync
       <div class="flex justify-end gap-2">
         <button id="btnConfirmCancel" type="button" class="px-4 py-2 rounded-xl surface-card text-xs font-bold">ยกเลิก</button>
         <button id="btnConfirmOk" type="button" class="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold">ยืนยัน</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: FIRST-TIME FRIEND WELCOME ==================== -->
+  <div id="welcomeModal" role="dialog" aria-modal="true" aria-labelledby="welcomeModalTitle" class="fixed inset-0 z-50 hidden bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="surface-card rounded-3xl w-full max-w-md overflow-hidden shadow-2xl">
+      <div class="hero-frame relative p-6 text-center space-y-2.5">
+        <img src="/assets/logo-matcha.jpg" alt="Matcha Crest" class="w-16 h-16 rounded-full mx-auto ring-2 ring-[#DFC184]/70 shadow-lg object-cover" />
+        <h3 id="welcomeModalTitle" class="font-editorial italic text-2xl sm:text-3xl font-bold text-white">Welcome to Matcha Studio</h3>
+        <p class="text-xs text-[#DCE7E0]/90">จัดการคลังมัทฉะส่วนตัว คำนวณต้นทุนต่อแก้ว จับเวลาตีชา &amp; เช็กดีลก่อนกดซื้อ</p>
+        <div class="inline-flex items-center gap-1.5 hero-glass px-3 py-1 rounded-full text-[11px] font-semibold text-[#F6E9CC]">
+          🔒 ข้อมูลเก็บแยกในเครื่องคุณ 100% ไม่ปนกับเพื่อน
+        </div>
+      </div>
+      <div class="p-5 sm:p-6 space-y-4 text-xs">
+        <div>
+          <label class="block font-bold mb-1.5">ตั้งชื่อสตูดิโอของคุณ (แก้ไขทีหลังได้)</label>
+          <input id="welcomeProfileName" type="text" maxlength="32" placeholder="เช่น MY MATCHA หรือ MINT TEA BAR" class="input-clean w-full rounded-xl px-3.5 py-2.5 font-bold" />
+        </div>
+        <div class="space-y-2.5">
+          <button id="btnWelcomeStartEmpty" type="button" class="w-full p-3.5 rounded-2xl matcha-gradient text-white text-left hover:opacity-95 transition space-y-0.5">
+            <div class="text-xs font-extrabold">✨ เริ่มคลังเปล่าของฉัน (แนะนำ)</div>
+            <div class="text-[11px] opacity-85">เริ่มจาก 0 กระปุก พร้อมสูตรชง 9 เมนูและแคตตาล็อกแบรนด์ญี่ปุ่น 30 รุ่น</div>
+          </button>
+          <button id="btnWelcomeStartDemo" type="button" class="w-full p-3.5 rounded-2xl surface-card text-left hover:opacity-90 transition space-y-0.5">
+            <div class="text-xs font-extrabold">🍵 ลองเล่นด้วยพอร์ตตัวอย่าง (12 แบรนด์)</div>
+            <div class="text-[11px]" style="color: var(--text-secondary);">ดูตัวอย่างกราฟ ต้นทุน และคิว BBF ก่อน — กดล้างเริ่มคลังจริงทีหลังได้ในคลิกเดียว</div>
+          </button>
+        </div>
       </div>
     </div>
   </div>
