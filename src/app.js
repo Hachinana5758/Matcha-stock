@@ -2,14 +2,17 @@
   const STORAGE_KEY = 'eve_matcha_master_v2';
   const BACKUP_TS_KEY = 'eve_matcha_last_backup_at';
   const THEME_KEY = 'eve_matcha_theme';
+  const LANG_KEY = 'eve_matcha_lang';
   const CLOUD_CFG_KEY = 'eve_matcha_cloud_cfg';
 
   const E = window.EVE_MATCHA_ENGINE;
   const S = window.EVE_MATCHA_STORAGE;
+  const I18N = window.EVE_MATCHA_I18N || { translateText: (s) => s, applyI18nToDom: () => {} };
   const esc = E.escapeHtml;
 
   const DEFAULT_SETTINGS = {
     profileName: 'EVE MATCHA',
+    lang: 'th',
     isDemoMode: false,
     gramsPerCup: 4,
     reorderThresholdG: 200,
@@ -80,6 +83,15 @@
     tasting: 'แผนชิม 5 ด้าน & รูปแก้ว',
     wishlist: 'ลิสต์อยากลอง (Wishlist)',
     strategy: 'กลยุทธ์ & สูตรต้นทุน'
+  };
+
+  const TAB_TITLES_EN = {
+    overview: 'Portfolio Overview',
+    inventory: 'Inventory & BBF Queue',
+    brew: 'Brew Studio, Timer & Deals',
+    tasting: '5-Axis Tasting & Photos',
+    wishlist: 'Wishlist & Encyclopedia',
+    strategy: 'Strategy & Cost Formula'
   };
 
   function clone(obj) {
@@ -203,6 +215,60 @@
     return E.safeNum(n, 0).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
   }
 
+  let currentLang = (() => {
+    try {
+      const stored = localStorage.getItem(LANG_KEY);
+      if (stored === 'en' || stored === 'th') return stored;
+    } catch (e) {}
+    return state?.settings?.lang === 'en' ? 'en' : 'th';
+  })();
+
+  function isEn() {
+    return currentLang === 'en';
+  }
+
+  function tr(th, en) {
+    return isEn() ? en : th;
+  }
+
+  function syncLangUI() {
+    if (document.documentElement) document.documentElement.lang = currentLang;
+    const lbl = document.getElementById('langToggleLabel');
+    if (lbl) lbl.textContent = isEn() ? '🌐 ไทย' : '🌐 EN';
+    const wTh = document.getElementById('btnWelcomeLangTh');
+    const wEn = document.getElementById('btnWelcomeLangEn');
+    if (wTh && wEn) {
+      wTh.classList.toggle('ring-1', !isEn());
+      wTh.classList.toggle('ring-[#DFC184]', !isEn());
+      wEn.classList.toggle('ring-1', isEn());
+      wEn.classList.toggle('ring-[#DFC184]', isEn());
+    }
+  }
+
+  function applyPageLanguage() {
+    syncLangUI();
+    if (document.body) I18N.applyI18nToDom(document.body, currentLang);
+    const topTitle = document.getElementById('topbarTitle');
+    if (topTitle) {
+      topTitle.textContent = isEn() ? (TAB_TITLES_EN[activeTab] || TAB_TITLES_EN.overview) : (TAB_TITLES[activeTab] || TAB_TITLES.overview);
+    }
+  }
+
+  function setLanguage(lang, { announce = true } = {}) {
+    currentLang = lang === 'en' ? 'en' : 'th';
+    state.settings.lang = currentLang;
+    try { localStorage.setItem(LANG_KEY, currentLang); } catch (e) {}
+    saveState();
+    renderTab(activeTab);
+    const posterModal = document.getElementById('exportPosterModal');
+    if (posterModal && !posterModal.classList.contains('hidden')) {
+      renderActivePosterPreview();
+    }
+    if (announce) {
+      showToast(isEn() ? 'Switched to English 🇬🇧' : 'เปลี่ยนเป็นภาษาไทยแล้ว 🇹🇭');
+    }
+  }
+
   function showToast(msg, type = 'emerald', options = {}) {
     const box = document.getElementById('toastBox');
     if (!box) return;
@@ -211,7 +277,7 @@
     el.className = `${bg} pointer-events-auto text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg transition-opacity duration-300 flex items-center justify-between gap-3`;
 
     const span = document.createElement('span');
-    span.textContent = msg;
+    span.textContent = isEn() ? I18N.translateText(String(msg || ''), 'en') : String(msg || '');
     el.appendChild(span);
 
     let dismissed = false;
@@ -225,7 +291,7 @@
     if (options.actionLabel && typeof options.onAction === 'function') {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.textContent = options.actionLabel;
+      btn.textContent = isEn() && options.actionLabel === 'เลิกทำ' ? 'Undo' : options.actionLabel;
       btn.className = 'px-2.5 py-1 rounded-lg bg-white/20 hover:bg-white/30 text-white text-[11px] font-extrabold shrink-0 transition';
       btn.addEventListener('click', () => {
         dismiss();
@@ -265,6 +331,10 @@
     if (!dateStr) return '—';
     const d = E.parseLocalDate(dateStr);
     if (!d) return String(dateStr);
+    if (isEn()) {
+      const enMonths = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      return `${d.getDate()} ${enMonths[d.getMonth()]} ${d.getFullYear()}`;
+    }
     const months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
     const be = String(d.getFullYear() + 543).slice(-2);
     return `${d.getDate()} ${months[d.getMonth()]} ${be}`;
@@ -616,10 +686,13 @@
     const counts = [];
     const monthSavings = [];
     const thaiM = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+    const enM = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     for (let i = 5; i >= 0; i--) {
       const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
       const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-      monthsLabels.push(`${thaiM[d.getMonth()]} ${String(d.getFullYear() + 543).slice(-2)}`);
+      monthsLabels.push(isEn()
+        ? `${enM[d.getMonth()]} ${String(d.getFullYear()).slice(-2)}`
+        : `${thaiM[d.getMonth()]} ${String(d.getFullYear() + 543).slice(-2)}`);
       const monthLogs = state.brewLogs.filter((l) => String(l.date || '').startsWith(ym));
       counts.push(monthLogs.length);
       const saved = monthLogs.reduce((s, l) => s + Math.max(0, state.settings.cafeAvgThb - E.safeNum(l.costThb, m.latteCost)), 0);
@@ -1474,6 +1547,7 @@
     }
     else if (tab === 'strategy') renderStrategy();
     if (window.lucide) lucide.createIcons();
+    applyPageLanguage();
   }
 
   // ==================== BREW & UNDO ACTIONS ====================
@@ -1688,6 +1762,7 @@
     if (document.getElementById('qbDateInput')) document.getElementById('qbDateInput').value = preselectDate || E.formatLocalIsoDate(new Date());
     updateQuickBrewPreview();
     document.getElementById('quickBrewModal').classList.remove('hidden');
+    applyPageLanguage();
   }
 
   // ==================== EDITABLE CALENDAR DAY MODAL ====================
@@ -3340,7 +3415,10 @@
     ctx.font = '800 34px "Plus Jakarta Sans", "IBM Plex Sans Thai", sans-serif';
     ctx.fillText(`YOU SAVED ฿${fmt(savedCup, 2)} THIS CUP ✨`, 540, ry + 936);
     ctx.font = '600 22px "IBM Plex Sans Thai", sans-serif';
-    ctx.fillText(`ชงเองฟินกว่า • ประหยัดกว่าคาเฟ่ ~฿${m.saveMin}–฿${m.saveMax}/แก้ว`, 540, ry + 976);
+    ctx.fillText(
+      tr(`ชงเองฟินกว่า • ประหยัดกว่าคาเฟ่ ~฿${m.saveMin}–฿${m.saveMax}/แก้ว`, `Better than cafe • Save ~฿${m.saveMin}–฿${m.saveMax} per cup`),
+      540, ry + 976, rw - 130
+    );
 
     // Circular Vintage Stamp
     ctx.save();
@@ -3445,11 +3523,11 @@
 
     ctx.fillStyle = '#A7DFB9';
     ctx.font = '700 34px "IBM Plex Sans Thai", sans-serif';
-    ctx.fillText(p.titleTh, 76, 1008, 928);
+    ctx.fillText(tr(p.titleTh, p.badge), 76, 1008, 928);
 
     ctx.fillStyle = '#DCE7E0';
     ctx.font = '500 25px "IBM Plex Sans Thai", sans-serif';
-    ctx.fillText(p.subtitleTh, 76, 1054, 928);
+    ctx.fillText(tr(p.subtitleTh, `Curated home tea bar • ${m.brandCount} brands • ${fmt(m.totalGrams, 0)}g in vault`), 76, 1054, 928);
 
     // Origin DNA Bar (Yame vs Uji)
     drawRoundedRect(ctx, 76, 1106, 928, 138, 26);
@@ -3518,9 +3596,15 @@
     ctx.textAlign = 'center';
     ctx.fillStyle = '#12261C';
     ctx.font = '800 32px "JetBrains Mono", "IBM Plex Sans Thai", monospace';
-    ctx.fillText(`${fmt(m.estCups, 0)} แก้วพร้อมชง  •  ฿${fmt(m.latteCost, 2)} / Latte`, 540, 1718);
+    ctx.fillText(
+      tr(`${fmt(m.estCups, 0)} แก้วพร้อมชง  •  ฿${fmt(m.latteCost, 2)} / Latte`, `${fmt(m.estCups, 0)} Cups Ready  •  ฿${fmt(m.latteCost, 2)} / Latte`),
+      540, 1718, 880
+    );
     ctx.font = '700 23px "IBM Plex Sans Thai", sans-serif';
-    ctx.fillText(`ประหยัดกว่าคาเฟ่ ฿${m.saveMin}–฿${m.saveMax}/แก้ว  •  คลัง ${m.brandCount} แบรนด์ (${fmt(m.totalGrams, 0)}g)`, 540, 1760);
+    ctx.fillText(
+      tr(`ประหยัดกว่าคาเฟ่ ฿${m.saveMin}–฿${m.saveMax}/แก้ว  •  คลัง ${m.brandCount} แบรนด์ (${fmt(m.totalGrams, 0)}g)`, `Save ฿${m.saveMin}–฿${m.saveMax}/cup vs cafe  •  ${m.brandCount} Brands (${fmt(m.totalGrams, 0)}g)`),
+      540, 1760, 880
+    );
 
     ctx.fillStyle = 'rgba(246, 233, 204, 0.78)';
     ctx.font = '600 22px "JetBrains Mono", monospace';
@@ -3824,11 +3908,11 @@
 
     // Compact 5-axis numeric breakdown
     const breakdown = [
-      ['กลิ่นหอม (Aroma)', radarVals[0]],
-      ['อูมามิ (Umami)', radarVals[1]],
-      ['ความหวาน (Sweet)', radarVals[2]],
-      ['ความนุ่ม (Smooth)', radarVals[3]],
-      ['อาฟเตอร์เทสต์', radarVals[4]]
+      [tr('กลิ่นหอม (Aroma)', 'Aroma'), radarVals[0]],
+      [tr('อูมามิ (Umami)', 'Umami'), radarVals[1]],
+      [tr('ความหวาน (Sweet)', 'Sweetness'), radarVals[2]],
+      [tr('ความนุ่ม (Smooth)', 'Smoothness'), radarVals[3]],
+      [tr('อาฟเตอร์เทสต์', 'Aftertaste'), radarVals[4]]
     ];
     breakdown.forEach(([lbl, val], idx) => {
       const by = 894 + idx * 38;
@@ -3851,7 +3935,10 @@
     ctx.font = '800 32px "JetBrains Mono", "IBM Plex Sans Thai", monospace';
     ctx.fillText(`฿${fmt(pg, 2)} / g   •   Home Latte ฿${fmt(latteCost, 0)}`, 540, 1180, 920);
     ctx.font = '700 23px "IBM Plex Sans Thai", sans-serif';
-    ctx.fillText(`ประหยัดกว่าคาเฟ่ ~฿${fmt(cafeSave, 0)} / แก้ว   •   ${brandTitle}`, 540, 1222, 920);
+    ctx.fillText(
+      tr(`ประหยัดกว่าคาเฟ่ ~฿${fmt(cafeSave, 0)} / แก้ว   •   ${brandTitle}`, `Save ~฿${fmt(cafeSave, 0)} / cup vs cafe   •   ${brandTitle}`),
+      540, 1222, 920
+    );
 
     // Footer Attribution + Crest
     if (crestImg) {
@@ -4005,7 +4092,8 @@
     if (cSel && pick) {
       cSel.value = pick.id;
       updateRadarAndScatter();
-      showToast(`เทียบกับ ${pick.name} แล้ว! ⚖️`);
+      applyPageLanguage();
+      showToast(tr(`เทียบกับ ${pick.name} แล้ว! ⚖️`, `Comparing with ${pick.name}! ⚖️`));
     }
   });
 
@@ -4098,15 +4186,31 @@
   document.getElementById('btnOpenMoodPicker')?.addEventListener('click', () => {
     document.getElementById('moodPickerModal')?.classList.remove('hidden');
     renderMoodPickerChoice('auto');
+    applyPageLanguage();
   });
   document.getElementById('btnCloseMoodPicker')?.addEventListener('click', () => {
     document.getElementById('moodPickerModal')?.classList.add('hidden');
   });
   document.querySelectorAll('.picker-mood-btn').forEach((btn) => {
-    btn.addEventListener('click', () => renderMoodPickerChoice(btn.dataset.pickerMood || 'auto'));
+    btn.addEventListener('click', () => {
+      renderMoodPickerChoice(btn.dataset.pickerMood || 'auto');
+      applyPageLanguage();
+    });
   });
   document.getElementById('btnMoodSpinAgain')?.addEventListener('click', () => {
     renderMoodPickerChoice(activePickerMood);
+    applyPageLanguage();
+  });
+
+  // Bilingual Language Switcher (TH / EN)
+  document.getElementById('btnToggleLang')?.addEventListener('click', () => {
+    setLanguage(isEn() ? 'th' : 'en');
+  });
+  document.getElementById('btnWelcomeLangTh')?.addEventListener('click', () => {
+    setLanguage('th', { announce: false });
+  });
+  document.getElementById('btnWelcomeLangEn')?.addEventListener('click', () => {
+    setLanguage('en', { announce: false });
   });
   document.getElementById('btnMoodBrewNow')?.addEventListener('click', () => {
     if (!lastPickedResult?.item) return;

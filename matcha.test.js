@@ -5,6 +5,7 @@ const vm = require('node:vm');
 
 let E;
 const enginePath = path.join(__dirname, 'src', 'engine.js');
+const I18N = require(path.join(__dirname, 'src', 'i18n.js'));
 if (fs.existsSync(enginePath)) {
   E = require(enginePath);
 } else {
@@ -296,6 +297,15 @@ test('Monthly Matcha Recap & Achievements: summarizes current month & unlocks st
   assert.equal(ach.totalCount, 8);
   assert.ok(ach.badges.find((b) => b.id === 'first_whisk').unlocked);
   assert.ok(ach.badges.find((b) => b.id === 'collector_5').unlocked);
+});
+
+test('Bilingual i18n (TH / EN): translates static labels, dynamic units & restores Thai cleanly', () => {
+  assert.equal(I18N.translateText('ภาพรวมพอร์ต', 'en'), 'Portfolio Overview');
+  assert.equal(I18N.translateText('ภาพรวมพอร์ต', 'th'), 'ภาพรวมพอร์ต');
+  assert.equal(I18N.translateText('จาก 12 แบรนด์', 'en'), 'from 12 brands');
+  assert.equal(I18N.translateText('177.5 แก้ว', 'en'), '177.5 cups');
+  assert.equal(I18N.translateText('เดือน ธ.ค. 2569', 'en'), 'Dec 2026');
+  assert.equal(I18N.translateText('เปิด 1/2', 'en'), 'Open 1/2');
 });
 
 console.log(`\n📊 Summary: ${passed} passed, 0 failed\n`);

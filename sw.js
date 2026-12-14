@@ -1,9 +1,10 @@
-const CACHE_NAME = 'eve-matcha-master-v11';
+const CACHE_NAME = 'eve-matcha-master-v12';
 const CORE_ASSETS = [
   '/',
   '/index.html',
   '/styles.css',
   '/src/engine.js',
+  '/src/i18n.js',
   '/src/storage.js',
   '/src/app.js',
   '/assets/logo-matcha.jpg',

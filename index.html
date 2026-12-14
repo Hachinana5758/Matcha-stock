@@ -122,6 +122,9 @@
         </div>
 
         <div class="flex items-center gap-2 shrink-0">
+          <button id="btnToggleLang" type="button" class="h-9 px-2.5 rounded-xl surface-card flex items-center justify-center gap-1 text-[11px] font-extrabold font-mono-num hover:opacity-80 transition" title="สลับภาษา ไทย / English" aria-label="Switch Language">
+            <span id="langToggleLabel">TH / EN</span>
+          </button>
           <button id="btnToggleDark" type="button" class="h-9 w-9 rounded-xl surface-card flex items-center justify-center hover:opacity-80 transition" title="สลับโหมดมืด/สว่าง" aria-label="สลับโหมดสี">
             <i id="darkModeIcon" data-lucide="moon" class="w-4 h-4"></i>
           </button>
@@ -1624,6 +1627,10 @@ create policy "allow_room_sync" on public.eve_matcha_sync
         <div class="inline-flex items-center gap-1.5 hero-glass px-3 py-1 rounded-full text-[11px] font-semibold text-[#F6E9CC]">
           🔒 ข้อมูลเก็บแยกในเครื่องคุณ 100% ไม่ปนกับเพื่อน
         </div>
+        <div class="flex items-center justify-center gap-1.5 pt-1">
+          <button type="button" id="btnWelcomeLangTh" class="px-3 py-1 rounded-full text-[11px] font-bold hero-glass text-white ring-1 ring-[#DFC184]">🇹🇭 ภาษาไทย</button>
+          <button type="button" id="btnWelcomeLangEn" class="px-3 py-1 rounded-full text-[11px] font-bold hero-glass text-white/80">🇬🇧 English</button>
+        </div>
       </div>
       <div class="p-5 sm:p-6 space-y-4 text-xs">
         <div>
@@ -1681,6 +1688,7 @@ create policy "allow_room_sync" on public.eve_matcha_sync
 
   <!-- Modular App Scripts -->
   <script src="/src/engine.js"></script>
+  <script src="/src/i18n.js"></script>
   <script src="/src/storage.js"></script>
   <script src="/src/app.js"></script>
 </body>
