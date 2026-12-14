@@ -1,4 +1,4 @@
-const CACHE_NAME = 'eve-matcha-master-v12';
+const CACHE_NAME = 'eve-matcha-master-v13';
 const CORE_ASSETS = [
   '/',
   '/index.html',

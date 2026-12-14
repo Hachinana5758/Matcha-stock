@@ -245,13 +245,41 @@
     }
   }
 
+  let isApplyingLang = false;
   function applyPageLanguage() {
-    syncLangUI();
-    if (document.body) I18N.applyI18nToDom(document.body, currentLang);
-    const topTitle = document.getElementById('topbarTitle');
-    if (topTitle) {
-      topTitle.textContent = isEn() ? (TAB_TITLES_EN[activeTab] || TAB_TITLES_EN.overview) : (TAB_TITLES[activeTab] || TAB_TITLES.overview);
+    if (isApplyingLang) return;
+    isApplyingLang = true;
+    try {
+      syncLangUI();
+      if (document.body) I18N.applyI18nToDom(document.body, currentLang);
+      const topTitle = document.getElementById('topbarTitle');
+      if (topTitle) {
+        topTitle.textContent = isEn() ? (TAB_TITLES_EN[activeTab] || TAB_TITLES_EN.overview) : (TAB_TITLES[activeTab] || TAB_TITLES.overview);
+      }
+    } finally {
+      isApplyingLang = false;
     }
+  }
+
+  // Auto-translate any dynamic DOM re-renders (recipe switches, filter updates, modals) when in English mode
+  if (typeof MutationObserver !== 'undefined' && document.body) {
+    let i18nQueued = false;
+    const langObserver = new MutationObserver(() => {
+      if (!isEn() || isApplyingLang || i18nQueued) return;
+      i18nQueued = true;
+      Promise.resolve().then(() => {
+        i18nQueued = false;
+        if (isEn() && !isApplyingLang && document.body) {
+          isApplyingLang = true;
+          try {
+            I18N.applyI18nToDom(document.body, 'en');
+          } finally {
+            isApplyingLang = false;
+          }
+        }
+      });
+    });
+    langObserver.observe(document.body, { childList: true, subtree: true, characterData: true });
   }
 
   function setLanguage(lang, { announce = true } = {}) {
