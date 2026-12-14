@@ -239,4 +239,63 @@ test('Matcha Persona Engine: classifies portfolio DNA & returns Top 3 lineup cle
   assert.equal(emptyP.titleEn, 'THE MATCHA EXPLORER');
 });
 
+test('Daily Matcha Mood Picker: handles BBF, nutty, umami, budget & empty cleanly', () => {
+  const inv = [
+    { id: 'a', name: 'Yame Nutty', origin: 'Yame', tier: 'Daily Driver', grams: 40, initialGrams: 40, paidThb: 240, bbf: '2027-08-01', status: 'freezer' },
+    { id: 'b', name: 'Uji Ceremonial', origin: 'Uji', tier: 'Tasting / Special', grams: 20, initialGrams: 30, paidThb: 900, bbf: '2026-12-20', status: 'opened', openedAt: '2026-12-01T00:00:00Z' }
+  ];
+  assert.equal(E.pickDailyMatcha(inv, 'bbf').item.id, 'b');
+  assert.equal(E.pickDailyMatcha(inv, 'budget').item.id, 'a');
+  assert.equal(E.pickDailyMatcha(inv, 'nutty', () => 0).item.id, 'a');
+  assert.equal(E.pickDailyMatcha(inv, 'umami', () => 0).item.id, 'b');
+  assert.equal(E.pickDailyMatcha([], 'auto'), null);
+});
+
+test('Matcha Head-to-Head Compare: computes price winner, value index & taste winner', () => {
+  const a = { id: 'a', name: 'Tin A', origin: 'Yame', tier: 'Daily Driver', initialGrams: 100, paidThb: 600, tasting: { aroma: 4, umami: 4, sweetness: 4, bitterness: 2, aftertaste: 4 } };
+  const b = { id: 'b', name: 'Tin B', origin: 'Uji', tier: 'Tasting / Special', initialGrams: 30, paidThb: 900, tasting: { aroma: 5, umami: 5, sweetness: 5, bitterness: 1, aftertaste: 5 } };
+  const cmp = E.compareTwoMatchas(a, b, CFG);
+  assert.equal(cmp.cheaperWinner, 'A');
+  assert.equal(cmp.tasteWinner, 'B');
+  assert.equal(cmp.a.perGram, 6);
+  assert.equal(cmp.b.perGram, 30);
+  assert.ok(cmp.a.valueIndex > cmp.b.valueIndex);
+});
+
+test('Apple Calendar (.ics) Generator: creates valid VCALENDAR events for opened & BBF tins', () => {
+  const inv = [
+    { id: 'm1', name: 'Opened Uji', grams: 25, status: 'opened', openedAt: '2026-12-01T00:00:00Z' },
+    { id: 'm2', name: 'Freezer Yame', grams: 80, status: 'freezer', bbf: '2027-06-01' }
+  ];
+  const { icsText, eventCount } = E.generateMatchaIcs(inv, new Date(2026, 11, 14));
+  assert.equal(eventCount, 3);
+  assert.ok(icsText.startsWith('BEGIN:VCALENDAR'));
+  assert.ok(icsText.includes('END:VCALENDAR'));
+  assert.ok(icsText.includes('VALARM'));
+  assert.ok(icsText.includes('Opened Uji'));
+});
+
+test('Monthly Matcha Recap & Achievements: summarizes current month & unlocks stamps accurately', () => {
+  const now = new Date(2026, 11, 14);
+  const logs = [
+    { date: '2026-12-12', matchaName: 'Peace Matcha', gramsUsed: 4, costThb: 40 },
+    { date: '2026-12-13', matchaName: 'Peace Matcha', gramsUsed: 4, costThb: 40 },
+    { date: '2026-12-14', matchaName: 'Fukuo Y8', gramsUsed: 4, costThb: 50 },
+    { date: '2026-11-20', matchaName: 'Old Month', gramsUsed: 4, costThb: 40 }
+  ];
+  const recap = E.calcMonthlyRecap(logs, ITEMS, CFG, now);
+  assert.equal(recap.monthKey, '2026-12');
+  assert.equal(recap.cups, 3);
+  assert.equal(recap.prevCups, 1);
+  assert.equal(recap.cupDelta, 2);
+  assert.equal(recap.topBrand, 'Peace Matcha');
+  assert.equal(recap.topBrandCups, 2);
+  assert.equal(recap.savedThb, 335); // (155-40)*2 + (155-50) = 230 + 105
+
+  const ach = E.calcMatchaAchievements(ITEMS, logs, CFG);
+  assert.equal(ach.totalCount, 8);
+  assert.ok(ach.badges.find((b) => b.id === 'first_whisk').unlocked);
+  assert.ok(ach.badges.find((b) => b.id === 'collector_5').unlocked);
+});
+
 console.log(`\n📊 Summary: ${passed} passed, 0 failed\n`);

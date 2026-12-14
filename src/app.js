@@ -666,6 +666,54 @@
         }
       });
     }
+
+    renderMonthlyRecapAndStamps(streak);
+  }
+
+  function renderMonthlyRecapAndStamps(streakInfo) {
+    const THAI_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+    const now = new Date();
+    const recap = E.calcMonthlyRecap(state.brewLogs, state.inventory, state.settings, now);
+    const ach = E.calcMatchaAchievements(state.inventory, state.brewLogs, state.settings, streakInfo);
+    const setT = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+
+    setT('monthlyRecapMonthLabel', `เดือน ${THAI_MONTHS[now.getMonth()]} ${now.getFullYear() + 543}`);
+    setT('monthlyRecapCups', `${recap.cups} แก้ว`);
+    setT('monthlyRecapGrams', `${fmt(recap.grams, 1)} g`);
+    setT('monthlyRecapSaved', `฿${fmt(recap.savedThb, 0)}`);
+
+    const deltaEl = document.getElementById('monthlyRecapDeltaBadge');
+    if (deltaEl) {
+      if (recap.prevCups === 0 && recap.cups === 0) {
+        deltaEl.textContent = 'เริ่มชงเดือนนี้กัน!';
+        deltaEl.className = 'text-[11px] font-bold px-2.5 py-1 rounded-full badge-neutral shrink-0';
+      } else if (recap.cupDelta >= 0) {
+        deltaEl.textContent = `+${recap.cupDelta} แก้วเทียบเดือนก่อน`;
+        deltaEl.className = 'text-[11px] font-bold px-2.5 py-1 rounded-full badge-emerald shrink-0';
+      } else {
+        deltaEl.textContent = `${recap.cupDelta} แก้วเทียบเดือนก่อน`;
+        deltaEl.className = 'text-[11px] font-bold px-2.5 py-1 rounded-full badge-amber shrink-0';
+      }
+    }
+
+    const topEl = document.getElementById('monthlyRecapTopBrand');
+    if (topEl) {
+      topEl.innerHTML = recap.topBrand
+        ? `<span style="color: var(--text-secondary);">ลูกรักประจำเดือน</span><span class="font-extrabold truncate">💚 ${esc(recap.topBrand)} (${recap.topBrandCups} แก้ว)</span>`
+        : `<span style="color: var(--text-secondary);">ลูกรักประจำเดือน</span><span class="font-semibold">ยังไม่มีบันทึกชงในเดือนนี้</span>`;
+    }
+
+    setT('stampUnlockedCount', `${ach.unlockedCount} / ${ach.totalCount}`);
+    const grid = document.getElementById('stampBookGrid');
+    if (grid) {
+      grid.innerHTML = ach.badges.map((b) => `
+        <div class="stamp-card ${b.unlocked ? 'unlocked' : 'locked'} rounded-2xl p-2.5 flex flex-col justify-between gap-1 text-center" title="${esc(b.desc)}">
+          <div class="text-xl leading-none">${b.icon}</div>
+          <div class="text-[11px] font-extrabold leading-tight truncate">${esc(b.title)}</div>
+          <div class="text-[9px] font-mono-num font-bold" style="color: var(--text-secondary);">${b.unlocked ? '✓ ปลดล็อกแล้ว' : esc(b.progress)}</div>
+        </div>
+      `).join('');
+    }
   }
 
   // ==================== RENDER INVENTORY ====================
@@ -782,6 +830,7 @@
                     🍵 ชงแก้วนี้
                   </button>
                   <button type="button" data-action="restock" data-id="${esc(m.id)}" class="py-1.5 px-2.5 rounded-xl surface-card text-[11px] font-bold hover:opacity-80 text-emerald-700 dark:text-emerald-400" title="ซื้อเพิ่ม / ดูประวัติราคา">+ เติม</button>
+                  <button type="button" data-action="export-ics" data-id="${esc(m.id)}" class="py-1.5 px-2 rounded-xl surface-card text-[11px] font-bold hover:opacity-80" title="เพิ่มเตือนความสด/BBF ลงปฏิทิน iPhone">📅</button>
                   <button type="button" data-action="toggle-open" data-id="${esc(m.id)}" class="py-1.5 px-2.5 rounded-xl surface-card text-[11px] font-bold hover:opacity-80">
                     ${m.status === 'opened' ? 'พักฟรีซ' : 'เปิด'}
                   </button>
@@ -1117,6 +1166,7 @@
     }
 
     // Group rated items by Tier for Scatter Plot
+    renderHeadToHeadCompare(pItem, cItem);
     const tierPalette = {
       'Daily Driver': '#2F5D46',
       'Mid-Premium': '#C6A769',
@@ -1920,6 +1970,8 @@
       openQuickBrewModal(id);
     } else if (act === 'restock') {
       openRestockModal(item);
+    } else if (act === 'export-ics') {
+      exportMatchaCalendarIcs([item], `matcha_alert_${item.id}.ics`);
     } else if (act === 'toggle-open') {
       const opening = item.status !== 'opened';
       item.status = opening ? 'opened' : 'freezer';
@@ -3596,13 +3648,262 @@
     setPosterPreviewFromCanvas(canvas, `matcha_magazine_${localDate}.png`);
   }
 
+  // Template 4: Editorial Single-Tin Tasting Review Card (4:5 IG Post / Friend Rec)
+  async function renderReviewCardTemplate(bgImg, crestImg, matchaItem) {
+    const m = matchaItem || state.inventory[0] || {
+      name: 'Ceremonial Matcha',
+      origin: 'Uji',
+      tier: 'Mid-Premium',
+      initialGrams: 30,
+      paidThb: 450,
+      tasting: { aroma: 4.5, umami: 4.5, sweetness: 4, bitterness: 1.5, aftertaste: 4.5, bestDrink: 'Matcha Latte', note: 'หอมละมุน อูมามิชัด ไม่ขมติดลิ้น' }
+    };
+    const localDate = E.formatLocalIsoDate(new Date());
+    const brandTitle = (state.settings.profileName || 'EVE MATCHA').trim().toUpperCase();
+    const t = m.tasting || {};
+    const overall = E.calcTastingOverallScore(t);
+    const pg = m.initialGrams > 0 ? m.paidThb / m.initialGrams : 0;
+    const milkCost = (state.settings.milkBottleThb / Math.max(1, state.settings.milkBottleMl)) * state.settings.milkMlPerCup;
+    const latteCost = pg * state.settings.gramsPerCup + milkCost;
+    const cafeSave = Math.max(0, (state.settings.cafeAvgThb || 155) - latteCost);
+
+    const canvas = document.createElement('canvas');
+    canvas.width = 1080;
+    canvas.height = 1350;
+    const ctx = canvas.getContext('2d');
+
+    // Deep Kyoto Salon Dark Emerald Base
+    ctx.fillStyle = '#0F2218';
+    ctx.fillRect(0, 0, 1080, 1350);
+
+    // Top Framed Matcha Photo (520px height)
+    ctx.save();
+    drawRoundedRect(ctx, 44, 44, 992, 520, 32);
+    ctx.clip();
+    if (bgImg) {
+      drawImageCover(ctx, bgImg, 44, 44, 992, 520);
+      const grad = ctx.createLinearGradient(0, 180, 0, 564);
+      grad.addColorStop(0, 'rgba(12, 26, 19, 0.16)');
+      grad.addColorStop(0.65, 'rgba(15, 34, 24, 0.58)');
+      grad.addColorStop(1, 'rgba(15, 34, 24, 0.94)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(44, 44, 992, 520);
+    } else {
+      ctx.fillStyle = '#193527';
+      ctx.fillRect(44, 44, 992, 520);
+    }
+    ctx.restore();
+
+    // Top-left TASTING REVIEW Pill + Top-right Score Badge
+    drawRoundedRect(ctx, 76, 78, 286, 54, 27);
+    ctx.fillStyle = 'rgba(15, 34, 24, 0.78)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(223, 193, 132, 0.65)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#F2D28B';
+    ctx.font = '800 20px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('★  MATCHA REVIEW', 219, 112);
+
+    // Score Pill (top right)
+    drawRoundedRect(ctx, 782, 74, 222, 92, 24);
+    ctx.fillStyle = '#E5C88B';
+    ctx.fill();
+    ctx.fillStyle = '#12261C';
+    ctx.font = '800 44px "JetBrains Mono", monospace';
+    ctx.fillText(overall !== null ? `${overall.toFixed(1)}` : 'NEW', 893, 126);
+    ctx.font = '700 18px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(overall !== null ? 'OUT OF 5.0 ★' : 'TASTING NOTE', 893, 152);
+
+    // Brand Title & Origin Chips over Bottom of Photo
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#DFC184';
+    ctx.font = '700 22px "JetBrains Mono", monospace';
+    ctx.fillText(`${String(m.origin || 'JAPAN').toUpperCase()}  •  ${String(m.tier || 'CEREMONIAL').toUpperCase()}`, 82, 434, 910);
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = 'italic 700 66px "Cormorant Garamond", Georgia, serif';
+    ctx.fillText(m.name.length > 26 ? m.name.slice(0, 25) + '…' : m.name, 82, 512, 916);
+
+    // Middle Split Card: Left = Mini 5-Axis Radar Pentagon, Right = Tasting Note + Best Drink + Bars
+    drawRoundedRect(ctx, 44, 594, 992, 506, 30);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(223, 193, 132, 0.22)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Draw 5-Axis Pentagon Radar Chart (left half)
+    const cx = 290, cy = 852, maxR = 148;
+    const radarLabels = ['AROMA', 'UMAMI', 'SWEET', 'SMOOTH', 'FINISH'];
+    const smoothnessVal = E.safeNum(t.bitterness, 0) > 0 ? Math.max(0, 6 - E.safeNum(t.bitterness, 0)) : 0;
+    const radarVals = [
+      E.safeNum(t.aroma, 0),
+      E.safeNum(t.umami, 0),
+      E.safeNum(t.sweetness, 0),
+      smoothnessVal,
+      E.safeNum(t.aftertaste, 0)
+    ];
+
+    // Grid rings (1..5)
+    for (let ring = 1; ring <= 5; ring++) {
+      const r = (maxR * ring) / 5;
+      ctx.beginPath();
+      for (let i = 0; i < 5; i++) {
+        const ang = -Math.PI / 2 + (i * Math.PI * 2) / 5;
+        const px = cx + Math.cos(ang) * r;
+        const py = cy + Math.sin(ang) * r;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.strokeStyle = ring === 5 ? 'rgba(223, 193, 132, 0.35)' : 'rgba(255, 255, 255, 0.12)';
+      ctx.lineWidth = ring === 5 ? 2 : 1;
+      ctx.stroke();
+    }
+    // Spokes + Labels
+    for (let i = 0; i < 5; i++) {
+      const ang = -Math.PI / 2 + (i * Math.PI * 2) / 5;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + Math.cos(ang) * maxR, cy + Math.sin(ang) * maxR);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      const lx = cx + Math.cos(ang) * (maxR + 34);
+      const ly = cy + Math.sin(ang) * (maxR + 26) + 6;
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#DFC184';
+      ctx.font = '700 17px "JetBrains Mono", monospace';
+      ctx.fillText(radarLabels[i], lx, ly);
+    }
+    // Data Polygon
+    ctx.beginPath();
+    radarVals.forEach((v, i) => {
+      const ang = -Math.PI / 2 + (i * Math.PI * 2) / 5;
+      const r = (maxR * Math.max(0.4, Math.min(5, v))) / 5;
+      const px = cx + Math.cos(ang) * r;
+      const py = cy + Math.sin(ang) * r;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    });
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(82, 183, 136, 0.38)';
+    ctx.fill();
+    ctx.strokeStyle = '#69D18D';
+    ctx.lineWidth = 3.5;
+    ctx.stroke();
+
+    // Right Column inside Card: Best Drink + Tasting Note + 5 Numeric Scores
+    const rx = 532;
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#DFC184';
+    ctx.font = '700 19px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('BEST SERVED AS', rx, 654);
+
+    drawRoundedRect(ctx, rx, 670, 456, 56, 16);
+    ctx.fillStyle = 'rgba(82, 183, 136, 0.2)';
+    ctx.fill();
+    ctx.fillStyle = '#A7DFB9';
+    ctx.font = '700 24px "IBM Plex Sans Thai", sans-serif';
+    ctx.fillText(`🍵 ${t.bestDrink || 'Matcha Latte'}`, rx + 20, 707, 416);
+
+    ctx.fillStyle = '#DFC184';
+    ctx.font = '700 19px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('TASTING IMPRESSION', rx, 774);
+
+    const quote = String(t.note || m.note || 'กลิ่นหอมสดชื่น ละมุนลิ้น เหมาะชงดื่มเองที่บ้าน').trim();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '600 24px "IBM Plex Sans Thai", sans-serif';
+    const line1 = quote.slice(0, 34);
+    const line2 = quote.length > 34 ? quote.slice(34, 68) + (quote.length > 68 ? '…' : '') : '';
+    ctx.fillText(`“${line1}${line2 ? '' : '”'}`, rx, 814, 456);
+    if (line2) ctx.fillText(`${line2}”`, rx, 848, 456);
+
+    // Compact 5-axis numeric breakdown
+    const breakdown = [
+      ['กลิ่นหอม (Aroma)', radarVals[0]],
+      ['อูมามิ (Umami)', radarVals[1]],
+      ['ความหวาน (Sweet)', radarVals[2]],
+      ['ความนุ่ม (Smooth)', radarVals[3]],
+      ['อาฟเตอร์เทสต์', radarVals[4]]
+    ];
+    breakdown.forEach(([lbl, val], idx) => {
+      const by = 894 + idx * 38;
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#C9D8CF';
+      ctx.font = '600 20px "IBM Plex Sans Thai", sans-serif';
+      ctx.fillText(lbl, rx, by);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#F2D28B';
+      ctx.font = '800 21px "JetBrains Mono", monospace';
+      ctx.fillText(`${val.toFixed(1)} / 5`, rx + 456, by);
+    });
+
+    // Bottom Cost-per-Cup Gold Bar
+    drawRoundedRect(ctx, 44, 1126, 992, 126, 26);
+    ctx.fillStyle = '#E5C88B';
+    ctx.fill();
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#12261C';
+    ctx.font = '800 32px "JetBrains Mono", "IBM Plex Sans Thai", monospace';
+    ctx.fillText(`฿${fmt(pg, 2)} / g   •   Home Latte ฿${fmt(latteCost, 0)}`, 540, 1180, 920);
+    ctx.font = '700 23px "IBM Plex Sans Thai", sans-serif';
+    ctx.fillText(`ประหยัดกว่าคาเฟ่ ~฿${fmt(cafeSave, 0)} / แก้ว   •   ${brandTitle}`, 540, 1222, 920);
+
+    // Footer Attribution + Crest
+    if (crestImg) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(84, 1298, 22, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.drawImage(crestImg, 62, 1276, 44, 44);
+      ctx.restore();
+    }
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(246, 233, 204, 0.78)';
+    ctx.font = '600 21px "JetBrains Mono", monospace';
+    ctx.fillText(`evematchastock.vercel.app  •  ${localDate}`, 540, 1306);
+    ctx.textAlign = 'left';
+
+    setPosterPreviewFromCanvas(canvas, `matcha_review_${localDate}.png`);
+  }
+
+  function populatePosterReviewSelect(preselectId = null) {
+    const sel = document.getElementById('posterReviewMatchaSelect');
+    if (!sel) return;
+    const prev = preselectId || sel.value || state.inventory[0]?.id || '';
+    sel.innerHTML = state.inventory.length
+      ? state.inventory.map((m) => `<option value="${esc(m.id)}">${esc(m.name)} (${esc(m.origin || 'Japan')})</option>`).join('')
+      : '<option value="">— ยังไม่มีมัทฉะในคลัง —</option>';
+    if (prev && state.inventory.some((m) => m.id === prev)) sel.value = prev;
+  }
+
   async function renderActivePosterPreview() {
     document.getElementById('btnTemplateReceipt')?.classList.toggle('active', activePosterTemplate === 'receipt');
     document.getElementById('btnTemplatePersona')?.classList.toggle('active', activePosterTemplate === 'persona');
+    document.getElementById('btnTemplateReview')?.classList.toggle('active', activePosterTemplate === 'review');
     document.getElementById('btnTemplateMagazine')?.classList.toggle('active', activePosterTemplate === 'magazine');
-    const bgSrc = customPosterBgDataUrl || '/assets/hero-matcha.jpg';
+    document.getElementById('posterReviewSelectRow')?.classList.toggle('hidden', activePosterTemplate !== 'review');
+
+    let reviewItem = null;
+    let journalBg = null;
+    if (activePosterTemplate === 'review') {
+      populatePosterReviewSelect();
+      const selId = document.getElementById('posterReviewMatchaSelect')?.value;
+      reviewItem = state.inventory.find((m) => m.id === selId) || state.inventory[0] || null;
+      if (!customPosterBgDataUrl && reviewItem) {
+        const matchedPhoto = (state.photos || []).find((p) => p.matchaId === reviewItem.id || p.brand === reviewItem.name);
+        if (matchedPhoto && matchedPhoto.dataUrl) journalBg = matchedPhoto.dataUrl;
+      }
+    }
+
+    const bgSrc = customPosterBgDataUrl || journalBg || '/assets/hero-matcha.jpg';
     const [bgImg, crestImg] = await Promise.all([loadImageAsync(bgSrc), loadImageAsync('/assets/logo-matcha.jpg')]);
     if (activePosterTemplate === 'persona') await renderPersonaStoryTemplate(bgImg, crestImg);
+    else if (activePosterTemplate === 'review') await renderReviewCardTemplate(bgImg, crestImg, reviewItem);
     else if (activePosterTemplate === 'magazine') await renderMagazineTemplate(bgImg, crestImg);
     else await renderReceiptStoryTemplate(bgImg, crestImg);
   }
@@ -3616,7 +3917,207 @@
   });
   document.getElementById('btnTemplateReceipt')?.addEventListener('click', () => { activePosterTemplate = 'receipt'; renderActivePosterPreview(); });
   document.getElementById('btnTemplatePersona')?.addEventListener('click', () => { activePosterTemplate = 'persona'; renderActivePosterPreview(); });
+  document.getElementById('btnTemplateReview')?.addEventListener('click', () => { activePosterTemplate = 'review'; renderActivePosterPreview(); });
   document.getElementById('btnTemplateMagazine')?.addEventListener('click', () => { activePosterTemplate = 'magazine'; renderActivePosterPreview(); });
+  document.getElementById('posterReviewMatchaSelect')?.addEventListener('change', () => {
+    if (activePosterTemplate === 'review') renderActivePosterPreview();
+  });
+
+  // ==================== FEATURE: HEAD-TO-HEAD COMPARE + REVIEW CARD SHORTCUT ====================
+  function renderHeadToHeadCompare(pItem, cItem) {
+    const box = document.getElementById('tastingHeadToHeadBox');
+    if (!box) return;
+    if (!pItem || !cItem || pItem.id === cItem.id) {
+      box.innerHTML = `
+        <div class="rounded-2xl p-4 text-center space-y-1.5" style="background-color: var(--bg-subtle); color: var(--text-secondary);">
+          <div class="font-bold">เลือก "ตัวที่ 2" ในช่องด้านบน หรือกดปุ่ม "🔀 จับคู่เทียบให้เลย"</div>
+          <div class="text-[11px]">ระบบจะเทียบต้นทุนต่อกรัม ราคาลาเต้ คะแนนชิม 5 ด้าน และสรุปตัวที่คุ้มค่าที่สุดให้ทันที</div>
+        </div>
+      `;
+      return;
+    }
+
+    const cmp = E.compareTwoMatchas(pItem, cItem, state.settings);
+    if (!cmp) return;
+
+    const axisRows = [
+      ['กลิ่นหอม (Aroma)', cmp.a.axes.aroma, cmp.b.axes.aroma],
+      ['อูมามิ (Umami)', cmp.a.axes.umami, cmp.b.axes.umami],
+      ['ความหวาน (Sweet)', cmp.a.axes.sweetness, cmp.b.axes.sweetness],
+      ['ความนุ่ม (Smooth)', cmp.a.axes.smoothness, cmp.b.axes.smoothness],
+      ['อาฟเตอร์เทสต์', cmp.a.axes.aftertaste, cmp.b.axes.aftertaste]
+    ];
+
+    box.innerHTML = `
+      <div class="space-y-3">
+        <div class="rounded-2xl px-4 py-2.5 font-extrabold text-xs text-center" style="background-color: var(--matcha-soft); color: var(--text-primary);">
+          ${esc(cmp.overallVerdict)}
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="rounded-2xl p-3.5 border space-y-1.5" style="border-color: var(--border-hairline); background-color: var(--bg-subtle);">
+            <div class="flex items-center justify-between gap-1">
+              <span class="font-extrabold text-sm truncate">${esc(cmp.a.name)}</span>
+              ${cmp.cheaperWinner === 'A' ? '<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full badge-emerald shrink-0">ถูกกว่า ' + cmp.priceDiffPct + '%</span>' : ''}
+            </div>
+            <div class="text-[11px]" style="color: var(--text-secondary);">${esc(cmp.a.origin)} • ${esc(cmp.a.tier)} • ${esc(cmp.a.bestDrink)}</div>
+            <div class="grid grid-cols-3 gap-1.5 pt-1 text-center font-mono-num">
+              <div class="rounded-xl p-2 surface-card"><div class="text-[9px]" style="color: var(--text-secondary);">฿/กรัม</div><div class="font-extrabold">฿${fmt(cmp.a.perGram, 2)}</div></div>
+              <div class="rounded-xl p-2 surface-card"><div class="text-[9px]" style="color: var(--text-secondary);">ลาเต้</div><div class="font-extrabold">฿${fmt(cmp.a.latteCost, 0)}</div></div>
+              <div class="rounded-xl p-2 surface-card"><div class="text-[9px]" style="color: var(--text-secondary);">คะแนนชิม</div><div class="font-extrabold">${cmp.a.score !== null ? cmp.a.score.toFixed(1) + '★' : '—'}</div></div>
+            </div>
+          </div>
+          <div class="rounded-2xl p-3.5 border space-y-1.5" style="border-color: var(--border-hairline); background-color: var(--bg-subtle);">
+            <div class="flex items-center justify-between gap-1">
+              <span class="font-extrabold text-sm truncate">${esc(cmp.b.name)}</span>
+              ${cmp.cheaperWinner === 'B' ? '<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full badge-emerald shrink-0">ถูกกว่า ' + cmp.priceDiffPct + '%</span>' : ''}
+            </div>
+            <div class="text-[11px]" style="color: var(--text-secondary);">${esc(cmp.b.origin)} • ${esc(cmp.b.tier)} • ${esc(cmp.b.bestDrink)}</div>
+            <div class="grid grid-cols-3 gap-1.5 pt-1 text-center font-mono-num">
+              <div class="rounded-xl p-2 surface-card"><div class="text-[9px]" style="color: var(--text-secondary);">฿/กรัม</div><div class="font-extrabold">฿${fmt(cmp.b.perGram, 2)}</div></div>
+              <div class="rounded-xl p-2 surface-card"><div class="text-[9px]" style="color: var(--text-secondary);">ลาเต้</div><div class="font-extrabold">฿${fmt(cmp.b.latteCost, 0)}</div></div>
+              <div class="rounded-xl p-2 surface-card"><div class="text-[9px]" style="color: var(--text-secondary);">คะแนนชิม</div><div class="font-extrabold">${cmp.b.score !== null ? cmp.b.score.toFixed(1) + '★' : '—'}</div></div>
+            </div>
+          </div>
+        </div>
+        <div class="rounded-2xl p-3 space-y-1.5" style="background-color: var(--bg-subtle);">
+          ${axisRows.map(([label, va, vb]) => `
+            <div class="grid grid-cols-12 items-center gap-2 text-[11px]">
+              <div class="col-span-3 text-right font-mono-num ${va > vb ? 'font-extrabold text-emerald-700 dark:text-emerald-400' : ''}">${va.toFixed(1)}</div>
+              <div class="col-span-6 text-center font-semibold" style="color: var(--text-secondary);">${esc(label)}</div>
+              <div class="col-span-3 text-left font-mono-num ${vb > va ? 'font-extrabold text-amber-600 dark:text-amber-400' : ''}">${vb.toFixed(1)}</div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  document.getElementById('btnAutoPairCompare')?.addEventListener('click', () => {
+    if (state.inventory.length < 2) {
+      showToast('ต้องมีมัทฉะอย่างน้อย 2 กระปุกในคลังเพื่อเทียบกันครับ', 'amber');
+      return;
+    }
+    const pSel = document.getElementById('tastingPrimarySelect');
+    const cSel = document.getElementById('tastingCompareSelect');
+    const curId = pSel?.value || state.inventory[0].id;
+    const others = state.inventory.filter((m) => m.id !== curId);
+    const pick = others[Math.floor(Math.random() * others.length)];
+    if (cSel && pick) {
+      cSel.value = pick.id;
+      updateRadarAndScatter();
+      showToast(`เทียบกับ ${pick.name} แล้ว! ⚖️`);
+    }
+  });
+
+  document.getElementById('btnOpenReviewCardFromTasting')?.addEventListener('click', () => {
+    const pId = document.getElementById('tastingPrimarySelect')?.value || state.inventory[0]?.id;
+    activePosterTemplate = 'review';
+    populatePosterReviewSelect(pId);
+    document.getElementById('exportPosterModal')?.classList.remove('hidden');
+    renderActivePosterPreview();
+  });
+
+  // ==================== FEATURE: APPLE CALENDAR (.ICS) BBF & FRESHNESS ALERTS ====================
+  async function exportMatchaCalendarIcs(items, filename = 'matcha_bbf_alerts.ics') {
+    const { icsText, eventCount } = E.generateMatchaIcs(items, new Date());
+    if (!eventCount) {
+      showToast('ยังไม่มีกระปุกที่เปิดชิมหรือมีวันหมดอายุ BBF ให้สร้างแจ้งเตือนครับ', 'amber');
+      return;
+    }
+    const blob = new Blob([icsText], { type: 'text/calendar;charset=utf-8' });
+    try {
+      const file = new File([blob], filename, { type: 'text/calendar' });
+      if (navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
+        await navigator.share({ files: [file], title: 'Matcha BBF & Freshness Alerts' });
+        showToast(`ส่งแจ้งเตือน ${eventCount} รายการเข้าปฏิทินแล้ว! 📅`);
+        return;
+      }
+    } catch (e) {
+      if (e && e.name === 'AbortError') return;
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    showToast(`ดาวน์โหลดปฏิทินแจ้งเตือน ${eventCount} รายการ (.ics) แล้ว — แตะไฟล์เพื่อเพิ่มลง Apple Calendar ได้เลย! 📅`, 'emerald', { duration: 4500 });
+  }
+
+  document.getElementById('btnExportAllIcs')?.addEventListener('click', () => {
+    exportMatchaCalendarIcs(state.inventory, `matcha_bbf_alerts_${E.formatLocalIsoDate(new Date())}.ics`);
+  });
+
+  // ==================== FEATURE: DAILY MATCHA MOOD PICKER ====================
+  let activePickerMood = 'auto';
+  let lastPickedResult = null;
+
+  function renderMoodPickerChoice(mood = activePickerMood) {
+    activePickerMood = mood;
+    document.querySelectorAll('.picker-mood-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.pickerMood === mood);
+    });
+    const box = document.getElementById('moodPickerResult');
+    const brewBtn = document.getElementById('btnMoodBrewNow');
+    if (!box) return;
+
+    const picked = E.pickDailyMatcha(state.inventory, mood);
+    lastPickedResult = picked;
+    if (!picked) {
+      box.innerHTML = '<div class="text-center text-xs py-4" style="color: var(--text-secondary);">ยังไม่มีมัทฉะคงเหลือในคลัง — กด "+ เพิ่มมัทฉะ" เพื่อเริ่มสะสมคลังก่อนนะครับ 🍵</div>';
+      if (brewBtn) brewBtn.disabled = true;
+      return;
+    }
+
+    if (brewBtn) brewBtn.disabled = false;
+    const item = picked.item;
+    const pctRem = item.initialGrams > 0 ? Math.round((item.grams / item.initialGrams) * 100) : 100;
+    const pg = item.initialGrams > 0 ? item.paidThb / item.initialGrams : 0;
+    const cupCost = E.calcBrewCupCost(pg, picked.suggestedGrams, E.inferDrinkType(picked.suggestedDrink), state.settings);
+
+    box.innerHTML = `
+      <div class="picker-pop flex items-center gap-3.5">
+        <div class="w-16 h-20 shrink-0 flex items-center justify-center">
+          ${renderMatchaTinSvg(item, pctRem)}
+        </div>
+        <div class="min-w-0 flex-1 space-y-1">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${tierBadgeClass(item.tier)}">${esc(item.tier)}</span>
+            <span class="text-[10px] font-mono-num font-bold px-2 py-0.5 rounded-full badge-neutral">${esc(item.origin || 'Japan')}</span>
+          </div>
+          <div class="text-sm font-extrabold leading-tight truncate">${esc(item.name)}</div>
+          <p class="text-[11px] leading-snug" style="color: var(--text-secondary);">${esc(picked.reason)}</p>
+          <div class="text-[11px] font-mono-num font-bold text-emerald-700 dark:text-emerald-400 pt-0.5">
+            แนะนำ: ${esc(picked.suggestedDrink)} (${picked.suggestedGrams}g ≈ ฿${fmt(cupCost, 2)})
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  document.getElementById('btnOpenMoodPicker')?.addEventListener('click', () => {
+    document.getElementById('moodPickerModal')?.classList.remove('hidden');
+    renderMoodPickerChoice('auto');
+  });
+  document.getElementById('btnCloseMoodPicker')?.addEventListener('click', () => {
+    document.getElementById('moodPickerModal')?.classList.add('hidden');
+  });
+  document.querySelectorAll('.picker-mood-btn').forEach((btn) => {
+    btn.addEventListener('click', () => renderMoodPickerChoice(btn.dataset.pickerMood || 'auto'));
+  });
+  document.getElementById('btnMoodSpinAgain')?.addEventListener('click', () => {
+    renderMoodPickerChoice(activePickerMood);
+  });
+  document.getElementById('btnMoodBrewNow')?.addEventListener('click', () => {
+    if (!lastPickedResult?.item) return;
+    document.getElementById('moodPickerModal')?.classList.add('hidden');
+    openQuickBrewModal(lastPickedResult.item.id);
+    const gramsEl = document.getElementById('qbGramsInput');
+    if (gramsEl && lastPickedResult.suggestedGrams) {
+      gramsEl.value = String(lastPickedResult.suggestedGrams);
+      updateQuickBrewPreview();
+    }
+  });
 
   document.getElementById('posterCustomBgInput')?.addEventListener('change', (e) => {
     const f = e.target.files?.[0];

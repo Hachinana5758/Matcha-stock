@@ -372,6 +372,30 @@ html.dark .bottom-nav-item.active {
   transition: stroke-dashoffset 0.25s linear;
 }
 
+/* Stamp Book Badges & Mood Picker Polish */
+.stamp-card {
+  border: 1px solid var(--border-hairline);
+  background-color: var(--bg-subtle);
+  transition: transform 0.18s ease, border-color 0.18s ease;
+}
+.stamp-card.unlocked {
+  background: linear-gradient(145deg, var(--matcha-soft) 0%, var(--gold-soft) 100%);
+  border-color: rgba(201, 166, 99, 0.55);
+  box-shadow: 0 6px 16px -8px rgba(22, 51, 37, 0.25);
+}
+.stamp-card.locked {
+  opacity: 0.62;
+  filter: grayscale(0.55);
+}
+
+@keyframes pickerPop {
+  0% { opacity: 0.25; transform: scale(0.95) translateY(4px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+.picker-pop {
+  animation: pickerPop 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 /* Gentle entrance animation on tab switch */
 @keyframes panelEnter {
   from { opacity: 0; transform: translateY(6px); }

@@ -184,8 +184,11 @@
                   <button id="btnHeroQuickBrew" type="button" class="gold-shimmer-btn px-4 py-2.5 rounded-xl text-xs font-extrabold transition">
                     🍵 ชงแก้ววันนี้
                   </button>
-                  <button id="btnExportPosterPng" type="button" class="px-4 py-2.5 rounded-xl hero-glass text-white hover:bg-white/15 text-xs font-bold transition">
-                    📸 ส่งออกภาพสรุป PNG
+                  <button id="btnOpenMoodPicker" type="button" class="px-3.5 py-2.5 rounded-xl hero-glass text-[#F6E9CC] hover:bg-white/15 text-xs font-bold transition">
+                    🎲 วันนี้ชงตัวไหนดี?
+                  </button>
+                  <button id="btnExportPosterPng" type="button" class="px-3.5 py-2.5 rounded-xl hero-glass text-white hover:bg-white/15 text-xs font-bold transition">
+                    📸 การ์ดลง IG
                   </button>
                 </div>
               </div>
@@ -447,6 +450,48 @@
             </div>
           </div>
 
+          <!-- Monthly Matcha Recap + Achievement Stamp Book -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div class="lg:col-span-5 surface-card rounded-2xl p-5 flex flex-col justify-between space-y-4">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <h2 class="text-sm font-extrabold">🗓️ สรุปประจำเดือนนี้ (Monthly Recap)</h2>
+                  <p id="monthlyRecapMonthLabel" class="text-xs" style="color: var(--text-secondary);">เดือนปัจจุบัน</p>
+                </div>
+                <span id="monthlyRecapDeltaBadge" class="text-[11px] font-bold px-2.5 py-1 rounded-full badge-neutral shrink-0">เดือนแรก</span>
+              </div>
+              <div class="grid grid-cols-3 gap-2 text-center">
+                <div class="rounded-xl p-3" style="background-color: var(--bg-subtle);">
+                  <div class="text-[10px]" style="color: var(--text-secondary);">ชงเดือนนี้</div>
+                  <div id="monthlyRecapCups" class="text-lg font-extrabold font-mono-num mt-0.5">0 แก้ว</div>
+                </div>
+                <div class="rounded-xl p-3" style="background-color: var(--bg-subtle);">
+                  <div class="text-[10px]" style="color: var(--text-secondary);">ใช้ผงชาไป</div>
+                  <div id="monthlyRecapGrams" class="text-lg font-extrabold font-mono-num mt-0.5">0 g</div>
+                </div>
+                <div class="rounded-xl p-3" style="background-color: var(--matcha-soft);">
+                  <div class="text-[10px]" style="color: var(--text-secondary);">ประหยัดได้</div>
+                  <div id="monthlyRecapSaved" class="text-lg font-extrabold font-mono-num mt-0.5 text-emerald-700 dark:text-emerald-400">฿0</div>
+                </div>
+              </div>
+              <div id="monthlyRecapTopBrand" class="rounded-xl px-3.5 py-2.5 text-xs flex items-center justify-between gap-2" style="background-color: var(--bg-subtle);">
+                <span style="color: var(--text-secondary);">ลูกรักประจำเดือน</span>
+                <span class="font-bold">ยังไม่มีบันทึกชงในเดือนนี้</span>
+              </div>
+            </div>
+
+            <div class="lg:col-span-7 surface-card rounded-2xl p-5 space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <h2 class="text-sm font-extrabold">🏆 บัตรสะสมแสตมป์ &amp; เหรียญสายมัทฉะ</h2>
+                  <p class="text-xs" style="color: var(--text-secondary);">ปลดล็อกแสตมป์อัตโนมัติจากการชง รีวิว และบริหารคลัง</p>
+                </div>
+                <span id="stampUnlockedCount" class="text-[11px] font-extrabold font-mono-num px-2.5 py-1 rounded-full badge-amber shrink-0">0 / 8</span>
+              </div>
+              <div id="stampBookGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
+            </div>
+          </div>
+
           <!-- 6-Month Brew & Savings Gradient Bar Chart -->
           <div class="surface-card rounded-2xl p-5 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
@@ -495,6 +540,9 @@
                 <h2 class="text-sm font-extrabold">คิวเปิดกระปุกถัดไป (เรียงตามวันหมดอายุ BBF ใกล้สุด)</h2>
                 <p class="text-xs" style="color: var(--text-secondary);">แช่ช่องฟรีซเก็บได้ 1 ปี (พักให้หายเย็นก่อนเปิด) • เปิดแล้วแช่ตู้เย็นธรรมดานับความสด 1–2 เดือน</p>
               </div>
+              <button id="btnExportAllIcs" type="button" class="px-3 py-1.5 rounded-xl surface-card text-[11px] font-bold hover:opacity-85 transition flex items-center gap-1.5 shrink-0">
+                <span>📅 เตือนเข้าปฏิทิน iPhone (.ics)</span>
+              </button>
             </div>
             <div id="bbfQueueGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
           </div>
@@ -832,9 +880,14 @@
                   <input id="tastingNoteInput" type="text" placeholder="เช่น หอมถั่วคั่ว ไม่ขมติดลิ้น" class="input-clean w-full rounded-xl px-3 py-2" />
                 </div>
               </div>
-              <button id="btnSaveTasting" type="button" class="w-full py-2.5 rounded-xl matcha-gradient text-white text-xs font-bold hover:opacity-95 transition">
-                บันทึกคะแนนชิม
-              </button>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <button id="btnSaveTasting" type="button" class="w-full py-2.5 rounded-xl matcha-gradient text-white text-xs font-bold hover:opacity-95 transition">
+                  บันทึกคะแนนชิม
+                </button>
+                <button id="btnOpenReviewCardFromTasting" type="button" class="w-full py-2.5 rounded-xl surface-card text-xs font-bold hover:opacity-85 transition">
+                  📸 ทำการ์ดรีวิวตัวนี้ (ลง IG)
+                </button>
+              </div>
             </div>
 
             <!-- Radar Chart -->
@@ -847,6 +900,20 @@
                 <canvas id="tastingRadarChart"></canvas>
               </div>
             </div>
+          </div>
+
+          <!-- Head-to-Head Side-by-Side Compare Panel -->
+          <div class="surface-card rounded-2xl p-5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="text-sm font-extrabold">⚖️ เทียบมัทฉะ 2 กระปุกแบบหมัดต่อหมัด (Head-to-Head)</h2>
+                <p class="text-xs" style="color: var(--text-secondary);">เลือก "ตัวที่ 2" ด้านบนเพื่อเทียบต้นทุน ความคุ้มค่า และรสชาติ 5 ด้านแบบข้างกัน</p>
+              </div>
+              <button id="btnAutoPairCompare" type="button" class="px-3 py-1.5 rounded-xl surface-card text-[11px] font-bold hover:opacity-85 transition shrink-0">
+                🔀 จับคู่เทียบให้เลย
+              </button>
+            </div>
+            <div id="tastingHeadToHeadBox" class="text-xs"></div>
           </div>
 
           <!-- Scatter Plot + Top 3 Favorites -->
@@ -1423,11 +1490,18 @@ create policy "allow_room_sync" on public.eve_matcha_sync
         <button id="btnCloseExportModal" type="button" class="p-1.5 rounded-lg hover:bg-black/5" aria-label="ปิด"><i data-lucide="x" class="w-4 h-4"></i></button>
       </div>
 
-      <!-- 3 Aesthetic Templates -->
-      <div class="grid grid-cols-3 gap-1 p-1 rounded-2xl" style="background-color: var(--bg-subtle);">
-        <button id="btnTemplateReceipt" type="button" class="subtab-btn active text-center text-[11px] px-2">🧾 ใบเสร็จคาเฟ่</button>
-        <button id="btnTemplatePersona" type="button" class="subtab-btn text-center text-[11px] px-2">✨ Persona 9:16</button>
-        <button id="btnTemplateMagazine" type="button" class="subtab-btn text-center text-[11px] px-2">📖 นิตยสาร 4:5</button>
+      <!-- 4 Aesthetic Templates -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-1 p-1 rounded-2xl" style="background-color: var(--bg-subtle);">
+        <button id="btnTemplateReceipt" type="button" class="subtab-btn active text-center text-[11px] px-1.5">🧾 ใบเสร็จ</button>
+        <button id="btnTemplatePersona" type="button" class="subtab-btn text-center text-[11px] px-1.5">✨ Persona</button>
+        <button id="btnTemplateReview" type="button" class="subtab-btn text-center text-[11px] px-1.5">⭐ รีวิวกระปุก</button>
+        <button id="btnTemplateMagazine" type="button" class="subtab-btn text-center text-[11px] px-1.5">📖 นิตยสาร</button>
+      </div>
+
+      <!-- Review Card Brand Picker (visible only in Review Card mode) -->
+      <div id="posterReviewSelectRow" class="hidden flex items-center gap-2 text-xs">
+        <label for="posterReviewMatchaSelect" class="font-bold shrink-0">เลือกกระปุกที่จะรีวิว:</label>
+        <select id="posterReviewMatchaSelect" class="input-clean flex-1 rounded-xl px-2.5 py-1.5 font-semibold text-xs"></select>
       </div>
 
       <!-- Optional Custom Background Photo Picker (Use your own matcha cup photo!) -->
@@ -1566,6 +1640,38 @@ create policy "allow_room_sync" on public.eve_matcha_sync
             <div class="text-[11px]" style="color: var(--text-secondary);">ดูตัวอย่างกราฟ ต้นทุน และคิว BBF ก่อน — กดล้างเริ่มคลังจริงทีหลังได้ในคลิกเดียว</div>
           </button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: DAILY MATCHA MOOD PICKER ==================== -->
+  <div id="moodPickerModal" role="dialog" aria-modal="true" aria-labelledby="moodPickerTitle" class="modal-backdrop-safe fixed inset-0 z-50 hidden bg-black/60 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="surface-card rounded-3xl w-full max-w-md max-h-[88dvh] overflow-y-auto p-5 sm:p-6 space-y-4">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <h3 id="moodPickerTitle" class="text-base font-extrabold">🎲 วันนี้ชงตัวไหนดี?</h3>
+          <p class="text-xs mt-0.5" style="color: var(--text-secondary);">เลือกอารมณ์ตอนนี้ แล้วให้ระบบสุ่มกระปุกที่ลงตัวที่สุดจากคลังคุณ</p>
+        </div>
+        <button id="btnCloseMoodPicker" type="button" class="p-1.5 rounded-lg hover:bg-black/5" aria-label="ปิด"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5 text-[11px]">
+        <button type="button" data-picker-mood="auto" class="picker-mood-btn subtab-btn active border text-center" style="border-color: var(--border-hairline);">🎲 สุ่มให้เลย</button>
+        <button type="button" data-picker-mood="bbf" class="picker-mood-btn subtab-btn border text-center" style="border-color: var(--border-hairline);">⏰ เคลียร์คิว BBF</button>
+        <button type="button" data-picker-mood="nutty" class="picker-mood-btn subtab-btn border text-center" style="border-color: var(--border-hairline);">🥜 นัตตี้ละมุน</button>
+        <button type="button" data-picker-mood="umami" class="picker-mood-btn subtab-btn border text-center" style="border-color: var(--border-hairline);">🌿 อูมามิสดใส</button>
+        <button type="button" data-picker-mood="budget" class="picker-mood-btn subtab-btn border text-center sm:col-span-2" style="border-color: var(--border-hairline);">💸 ประหยัดสุดประจำวัน</button>
+      </div>
+
+      <div id="moodPickerResult" class="rounded-2xl p-4 space-y-3 border" style="background-color: var(--bg-subtle); border-color: var(--border-hairline);"></div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <button id="btnMoodSpinAgain" type="button" class="py-2.5 px-3 rounded-xl surface-card text-xs font-bold hover:opacity-85 transition">
+          🔄 สุ่มตัวอื่น
+        </button>
+        <button id="btnMoodBrewNow" type="button" class="py-2.5 px-3 rounded-xl matcha-gradient text-white text-xs font-bold hover:opacity-95 transition">
+          🍵 ชงแก้วนี้เลย!
+        </button>
       </div>
     </div>
   </div>

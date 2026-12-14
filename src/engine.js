@@ -714,6 +714,347 @@
     return { ...persona, yamePct, ujiPct, otherPct, topLineup };
   }
 
+  function pickDailyMatcha(items, mood = 'auto', rng = Math.random) {
+    const active = (Array.isArray(items) ? items : []).filter((m) => m && safeNum(m.grams, 0) > 0 && m.status !== 'empty');
+    if (!active.length) return null;
+
+    const nowMs = Date.now();
+    const parseBbfMs = (bbf) => {
+      const d = parseLocalDate(bbf);
+      return d ? d.getTime() : nowMs + 365 * 86400000;
+    };
+    const perGram = (m) => (safeNum(m.initialGrams, 0) > 0 ? safeNum(m.paidThb, 0) / safeNum(m.initialGrams, 1) : 999);
+
+    let candidates = [...active];
+    let reason = 'สุ่มจากคลังพร้อมชงของคุณวันนี้ ✨';
+    let suggestedDrink = 'Matcha Latte';
+    let suggestedGrams = 4;
+
+    if (mood === 'bbf') {
+      candidates.sort((a, b) => {
+        const aOpen = a.status === 'opened' ? 0 : 1;
+        const bOpen = b.status === 'opened' ? 0 : 1;
+        if (aOpen !== bOpen) return aOpen - bOpen;
+        return parseBbfMs(a.bbf) - parseBbfMs(b.bbf);
+      });
+      const picked = candidates[0];
+      const fresh = calcTinFreshness(picked, nowMs);
+      reason = picked.status === 'opened'
+        ? `กระปุกนี้เปิดอยู่ (${fresh.label}) แนะนำชงเคลียร์ความสดก่อน!`
+        : `วันหมดอายุ BBF (${picked.bbf || '—'}) ใกล้ที่สุดในคลัง`;
+      return { item: picked, mood, reason, suggestedDrink: picked.bestDrink || 'Matcha Latte', suggestedGrams: 4 };
+    }
+
+    if (mood === 'nutty') {
+      const filtered = active.filter((m) => m.origin === 'Yame' || /ถั่ว|นัตตี้|nutty|yame|latte|ครีม/i.test(`${m.name} ${m.note || ''}`));
+      candidates = filtered.length ? filtered : active;
+      reason = 'โทนถั่วคั่วครีมมี่ หอมมัน ชงกับนมสดหรือนมโอ๊ตละมุนสุดๆ 🥜';
+      suggestedDrink = 'Oat Milk Matcha Latte';
+      suggestedGrams = 4;
+    } else if (mood === 'umami') {
+      const filtered = active.filter((m) => m.origin === 'Uji' || m.tier === 'Tasting / Special' || /อูมามิ|umami|uji|ใส|usucha|พิธี/i.test(`${m.name} ${m.note || ''}`));
+      candidates = filtered.length ? filtered : active;
+      reason = 'สายอูมามิละมุนลึก หอมสดใส เหมาะชง Usucha 80°C ดึงรสแท้ 🌿';
+      suggestedDrink = 'Usucha (ชงใส)';
+      suggestedGrams = 2;
+    } else if (mood === 'budget') {
+      candidates.sort((a, b) => perGram(a) - perGram(b));
+      const picked = candidates[0];
+      reason = `คุ้มค่าที่สุดในคลัง (฿${perGram(picked).toFixed(2)}/g) ชงดื่มทุกวันสบายกระเป๋า 💸`;
+      return { item: picked, mood, reason, suggestedDrink: picked.bestDrink || 'Matcha Latte', suggestedGrams: 4 };
+    } else {
+      // 'auto': prefer opened tins 2x weight so user finishes open tins naturally
+      const pool = [];
+      active.forEach((m) => {
+        pool.push(m);
+        if (m.status === 'opened') pool.push(m);
+      });
+      candidates = pool;
+      reason = 'เลือกให้ลงตัวกับสต็อกวันนี้ (เน้นกระปุกที่เปิดชิมอยู่ก่อน) 🎲';
+    }
+
+    const r = Math.max(0, Math.min(0.999999, safeNum(typeof rng === 'function' ? rng() : Math.random(), 0)));
+    const picked = candidates[Math.floor(r * candidates.length)] || active[0];
+    if (picked.bestDrink) {
+      suggestedDrink = picked.bestDrink;
+      suggestedGrams = inferDrinkType(picked.bestDrink) === 'pure' ? 2 : 4;
+    }
+    return { item: picked, mood, reason, suggestedDrink, suggestedGrams };
+  }
+
+  function compareTwoMatchas(itemA, itemB, settings) {
+    if (!itemA || !itemB) return null;
+    const s = settings || {};
+    const grams = Math.max(0.5, safeNum(s.gramsPerCup, 4));
+    const milkCost = (safeNum(s.milkBottleThb, 96.5) / Math.max(1, safeNum(s.milkBottleMl, 1000))) * safeNum(s.milkMlPerCup, 125);
+
+    const summarize = (m) => {
+      const pg = safeNum(m.initialGrams, 0) > 0 ? safeNum(m.paidThb, 0) / safeNum(m.initialGrams, 1) : 0;
+      const latteCost = pg * grams + milkCost;
+      const score = calcTastingOverallScore(m.tasting);
+      const t = m.tasting || {};
+      const smoothness = t.bitterness > 0 ? Number((6 - safeNum(t.bitterness, 0)).toFixed(1)) : 0;
+      const valueIndex = score && pg > 0 ? Number(((score / pg) * 10).toFixed(2)) : null;
+      return {
+        id: m.id,
+        name: m.name,
+        origin: m.origin || '—',
+        tier: m.tier || '—',
+        bestDrink: m.bestDrink || 'Matcha Latte',
+        perGram: Number(pg.toFixed(2)),
+        latteCost: Number(latteCost.toFixed(2)),
+        score,
+        valueIndex,
+        axes: {
+          aroma: safeNum(t.aroma, 0),
+          umami: safeNum(t.umami, 0),
+          sweetness: safeNum(t.sweetness, 0),
+          smoothness,
+          aftertaste: safeNum(t.aftertaste, 0)
+        }
+      };
+    };
+
+    const a = summarize(itemA);
+    const b = summarize(itemB);
+    const cheaperWinner = a.perGram === b.perGram ? 'tie' : (a.perGram < b.perGram ? 'A' : 'B');
+    const priceDiffPct = Math.max(a.perGram, b.perGram) > 0
+      ? Math.round((Math.abs(a.perGram - b.perGram) / Math.max(a.perGram, b.perGram)) * 100)
+      : 0;
+    const tasteWinner = (a.score === null && b.score === null)
+      ? 'unrated'
+      : (safeNum(a.score, 0) === safeNum(b.score, 0) ? 'tie' : (safeNum(a.score, 0) > safeNum(b.score, 0) ? 'A' : 'B'));
+
+    let overallVerdict = 'สูสีกันมาก! ลองให้คะแนนชิมครบทั้ง 2 ตัวเพื่อดูความคุ้มต่อดาว';
+    if (a.valueIndex !== null && b.valueIndex !== null) {
+      if (a.valueIndex > b.valueIndex) overallVerdict = `🏆 ${a.name} คุ้มค่าต่อรสชาติกว่า (ดัชนี ${a.valueIndex} vs ${b.valueIndex})`;
+      else if (b.valueIndex > a.valueIndex) overallVerdict = `🏆 ${b.name} คุ้มค่าต่อรสชาติกว่า (ดัชนี ${b.valueIndex} vs ${a.valueIndex})`;
+      else overallVerdict = '⚖️ คะแนนความคุ้มค่าต่อรสชาติเท่ากันเป๊ะ!';
+    } else if (cheaperWinner !== 'tie') {
+      const w = cheaperWinner === 'A' ? a : b;
+      overallVerdict = `💸 ${w.name} ประหยัดกว่า ${priceDiffPct}% (฿${w.perGram.toFixed(2)}/g • ลาเต้ ฿${w.latteCost.toFixed(2)})`;
+    }
+
+    return { a, b, cheaperWinner, priceDiffPct, tasteWinner, overallVerdict };
+  }
+
+  function generateMatchaIcs(items, nowDate = new Date()) {
+    const list = (Array.isArray(items) ? items : []).filter((m) => m && safeNum(m.grams, 0) > 0 && m.status !== 'empty');
+    const pad2 = (n) => String(n).padStart(2, '0');
+    const toIcsDate = (d) => `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}`;
+    const toIcsUtcStamp = (d) => `${d.getUTCFullYear()}${pad2(d.getUTCMonth() + 1)}${pad2(d.getUTCDate())}T${pad2(d.getUTCHours())}${pad2(d.getUTCMinutes())}${pad2(d.getUTCSeconds())}Z`;
+    const escIcs = (str) => String(str || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+
+    const dtStamp = toIcsUtcStamp(nowDate);
+    const events = [];
+
+    list.forEach((m) => {
+      if (m.status === 'opened') {
+        const openedBase = m.openedAt ? new Date(m.openedAt) : nowDate;
+        const base = Number.isNaN(openedBase.getTime()) ? nowDate : openedBase;
+        const day30 = new Date(base.getFullYear(), base.getMonth(), base.getDate() + 30);
+        const day60 = new Date(base.getFullYear(), base.getMonth(), base.getDate() + 60);
+        events.push({
+          uid: `matcha-open30-${m.id}-${toIcsDate(day30)}@evematchastock`,
+          date: day30,
+          summary: `🍵 ครบ 30 วันหลังเปิด: ${m.name}`,
+          desc: `เปิดชิมครบ 1 เดือนแล้ว (เหลือ ${safeNum(m.grams, 0)}g) แนะนำรีบชงภายใน 30 วันถัดไปเพื่อให้กลิ่นหอมยังพีคอยู่`
+        });
+        events.push({
+          uid: `matcha-open60-${m.id}-${toIcsDate(day60)}@evematchastock`,
+          date: day60,
+          summary: `⚠️ ครบ 60 วันหลังเปิด: ${m.name}`,
+          desc: `เปิดชิมครบ 2 เดือนแล้ว ควรชงให้หมดหรือนำไปทำเมนูลาเต้/ขนม`
+        });
+      } else if (m.bbf) {
+        const bbfDate = parseLocalDate(m.bbf);
+        if (bbfDate) {
+          const target = m.status === 'freezer'
+            ? new Date(bbfDate.getFullYear() + 1, bbfDate.getMonth(), bbfDate.getDate() - 14)
+            : new Date(bbfDate.getFullYear(), bbfDate.getMonth(), bbfDate.getDate() - 14);
+          events.push({
+            uid: `matcha-bbf-${m.id}-${toIcsDate(target)}@evematchastock`,
+            date: target,
+            summary: `🧊 เตรียมเปิดชิมก่อน BBF: ${m.name}`,
+            desc: `${m.status === 'freezer' ? 'เก็บช่องฟรีซ (+1 ปีจาก BBF)' : 'ตู้เย็นธรรมดา'} • BBF เดิม ${m.bbf} • เหลือ ${safeNum(m.grams, 0)}g`
+          });
+        }
+      }
+    });
+
+    const lines = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//EVE Matcha Master Studio//BBF & Freshness Alerts//TH',
+      'CALSCALE:GREGORIAN',
+      'METHOD:PUBLISH',
+      'X-WR-CALNAME:Matcha BBF & Freshness'
+    ];
+
+    events.forEach((ev) => {
+      const startStr = toIcsDate(ev.date);
+      const nextDay = new Date(ev.date.getFullYear(), ev.date.getMonth(), ev.date.getDate() + 1);
+      const endStr = toIcsDate(nextDay);
+      lines.push(
+        'BEGIN:VEVENT',
+        `UID:${ev.uid}`,
+        `DTSTAMP:${dtStamp}`,
+        `DTSTART;VALUE=DATE:${startStr}`,
+        `DTEND;VALUE=DATE:${endStr}`,
+        `SUMMARY:${escIcs(ev.summary)}`,
+        `DESCRIPTION:${escIcs(ev.desc)}`,
+        'BEGIN:VALARM',
+        'TRIGGER:PT9H',
+        'ACTION:DISPLAY',
+        `DESCRIPTION:${escIcs(ev.summary)}`,
+        'END:VALARM',
+        'END:VEVENT'
+      );
+    });
+
+    lines.push('END:VCALENDAR');
+    return {
+      icsText: lines.join('\r\n') + '\r\n',
+      eventCount: events.length
+    };
+  }
+
+  function calcMonthlyRecap(brewLogs, inventory, settings, nowDate = new Date()) {
+    const logs = Array.isArray(brewLogs) ? brewLogs : [];
+    const cafeAvg = safeNum(settings?.cafeAvgThb, 155);
+    const curPrefix = `${nowDate.getFullYear()}-${String(nowDate.getMonth() + 1).padStart(2, '0')}`;
+    const prevDate = new Date(nowDate.getFullYear(), nowDate.getMonth() - 1, 1);
+    const prevPrefix = `${prevDate.getFullYear()}-${String(prevDate.getMonth() + 1).padStart(2, '0')}`;
+
+    const monthLogs = logs.filter((l) => l && String(l.date || '').startsWith(curPrefix));
+    const prevLogs = logs.filter((l) => l && String(l.date || '').startsWith(prevPrefix));
+
+    let totalGrams = 0;
+    let totalHomeCost = 0;
+    let totalSaved = 0;
+    const brandCounts = {};
+
+    monthLogs.forEach((l) => {
+      totalGrams += Math.max(0, safeNum(l.gramsUsed, 0));
+      const cost = Math.max(0, safeNum(l.costThb, 0));
+      totalHomeCost += cost;
+      totalSaved += Math.max(0, cafeAvg - cost);
+      const name = String(l.matchaName || 'Matcha').trim();
+      brandCounts[name] = (brandCounts[name] || 0) + 1;
+    });
+
+    let topBrand = null;
+    let topBrandCups = 0;
+    Object.entries(brandCounts).forEach(([name, count]) => {
+      if (count > topBrandCups) {
+        topBrand = name;
+        topBrandCups = count;
+      }
+    });
+
+    return {
+      monthKey: curPrefix,
+      cups: monthLogs.length,
+      prevCups: prevLogs.length,
+      cupDelta: monthLogs.length - prevLogs.length,
+      grams: Number(totalGrams.toFixed(1)),
+      homeCostThb: Number(totalHomeCost.toFixed(2)),
+      savedThb: Number(totalSaved.toFixed(2)),
+      topBrand,
+      topBrandCups
+    };
+  }
+
+  function calcMatchaAchievements(inventory, brewLogs, settings, streakInfo) {
+    const inv = Array.isArray(inventory) ? inventory : [];
+    const logs = Array.isArray(brewLogs) ? brewLogs : [];
+    const cafeAvg = safeNum(settings?.cafeAvgThb, 155);
+    const streak = streakInfo || calcBrewStreak(logs);
+
+    const totalSaved = logs.reduce((s, l) => s + Math.max(0, cafeAvg - safeNum(l?.costThb, 0)), 0);
+    const ratedCount = inv.filter((m) => calcTastingOverallScore(m?.tasting) !== null).length;
+    const hasUji = inv.some((m) => m?.origin === 'Uji');
+    const hasYame = inv.some((m) => m?.origin === 'Yame');
+    const originsCount = (hasUji ? 1 : 0) + (hasYame ? 1 : 0);
+    const openedCount = inv.filter((m) => m?.status === 'opened' && safeNum(m?.grams, 0) > 0).length;
+    const freezerCount = inv.filter((m) => m?.status === 'freezer' && safeNum(m?.grams, 0) > 0).length;
+
+    const badges = [
+      {
+        id: 'first_whisk',
+        icon: '🍵',
+        title: 'First Whisk',
+        desc: 'บันทึกชงมัทฉะแก้วแรก',
+        unlocked: logs.length >= 1,
+        progress: `${Math.min(1, logs.length)}/1 แก้ว`
+      },
+      {
+        id: 'streak_7',
+        icon: '🔥',
+        title: '7-Day Ritual',
+        desc: 'ชงต่อเนื่อง 7 วันติด',
+        unlocked: streak.longestStreak >= 7,
+        progress: `${Math.min(7, streak.longestStreak)}/7 วัน`
+      },
+      {
+        id: 'save_1k',
+        icon: '💰',
+        title: 'Cafe Saver ฿1K',
+        desc: 'ประหยัดกว่าคาเฟ่สะสม ฿1,000',
+        unlocked: totalSaved >= 1000,
+        progress: `฿${Math.min(1000, Math.round(totalSaved)).toLocaleString()}/1,000`
+      },
+      {
+        id: 'save_5k',
+        icon: '👑',
+        title: 'Cafe Master ฿5K',
+        desc: 'ประหยัดกว่าคาเฟ่สะสม ฿5,000',
+        unlocked: totalSaved >= 5000,
+        progress: `฿${Math.min(5000, Math.round(totalSaved)).toLocaleString()}/5,000`
+      },
+      {
+        id: 'terroir_duo',
+        icon: '🗺️',
+        title: 'Uji × Yame Terroir',
+        desc: 'สะสมครบทั้งแหล่ง Uji & Yame',
+        unlocked: hasUji && hasYame,
+        progress: `${originsCount}/2 แหล่ง`
+      },
+      {
+        id: 'critic_3',
+        icon: '⭐',
+        title: 'Matcha Critic',
+        desc: 'ให้คะแนนชิม 5 ด้านครบ 3 แบรนด์',
+        unlocked: ratedCount >= 3,
+        progress: `${Math.min(3, ratedCount)}/3 แบรนด์`
+      },
+      {
+        id: 'collector_5',
+        icon: '🏯',
+        title: 'Kyoto Collector',
+        desc: 'สะสมมัทฉะในคลัง 5 แบรนด์ขึ้นไป',
+        unlocked: inv.length >= 5,
+        progress: `${Math.min(5, inv.length)}/5 แบรนด์`
+      },
+      {
+        id: 'cold_chain',
+        icon: '🧊',
+        title: 'Freshness Guard',
+        desc: 'คุมเปิดไม่เกิน 2 กระปุก & แช่ฟรีซ',
+        unlocked: freezerCount >= 1 && openedCount <= 2,
+        progress: freezerCount >= 1 ? `เปิด ${openedCount}/2` : 'ยังไม่มีฟรีซ'
+      }
+    ];
+
+    const unlockedCount = badges.filter((b) => b.unlocked).length;
+    return {
+      badges,
+      unlockedCount,
+      totalCount: badges.length,
+      totalSavedThb: Number(totalSaved.toFixed(2))
+    };
+  }
+
   const engine = {
     safeNum,
     escapeHtml,
@@ -727,6 +1068,11 @@
     calcBrewRatio,
     applyRestockLot,
     calcMatchaPersona,
+    pickDailyMatcha,
+    compareTwoMatchas,
+    generateMatchaIcs,
+    calcMonthlyRecap,
+    calcMatchaAchievements,
     MATCHA_BRAND_CATALOG,
     searchMatchaCatalog,
     calcPortfolioMetrics,
