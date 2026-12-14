@@ -333,7 +333,7 @@
   }
 
   function askConfirm(message, onOk) {
-    document.getElementById('confirmMessage').textContent = message;
+    document.getElementById('confirmMessage').textContent = isEn() ? I18N.translateText(String(message || ''), 'en') : String(message || '');
     pendingConfirmAction = onOk;
     document.getElementById('confirmModal').classList.remove('hidden');
   }
@@ -674,7 +674,7 @@
         data: {
           labels: ranked.map((r) => r.name),
           datasets: [{
-            label: '฿ / กรัม',
+            label: tr('฿ / กรัม', '฿ / Gram'),
             data: ranked.map((r) => r.perG),
             backgroundColor: ranked.map((r) => tierColors[r.tier] || '#2C6147'),
             borderRadius: 6,
@@ -742,7 +742,7 @@
         data: {
           labels: monthsLabels,
           datasets: [{
-            label: 'จำนวนแก้วที่ชง',
+            label: tr('จำนวนแก้วที่ชง', 'Cups Brewed'),
             data: counts,
             backgroundColor: fillStyle,
             borderRadius: 10,
@@ -756,7 +756,10 @@
             legend: { display: false },
             tooltip: {
               callbacks: {
-                label: (ctx) => `${ctx.raw} แก้ว • ประหยัด ~฿${fmt(monthSavings[ctx.dataIndex] || 0, 0)}`
+                label: (ctx) => tr(
+                  `${ctx.raw} แก้ว • ประหยัด ~฿${fmt(monthSavings[ctx.dataIndex] || 0, 0)}`,
+                  `${ctx.raw} cups • Saved ~฿${fmt(monthSavings[ctx.dataIndex] || 0, 0)}`
+                )
               }
             }
           },
@@ -1318,19 +1321,24 @@
           plugins: {
             legend: { labels: { color: theme.text } },
             tooltip: {
-              callbacks: { label: (ctx) => `${ctx.raw.label}: ฿${ctx.raw.x}/แก้ว • คะแนน ${ctx.raw.y}/5` }
+              callbacks: {
+                label: (ctx) => tr(
+                  `${ctx.raw.label}: ฿${ctx.raw.x}/แก้ว • คะแนน ${ctx.raw.y}/5`,
+                  `${ctx.raw.label}: ฿${ctx.raw.x}/cup • Score ${ctx.raw.y}/5`
+                )
+              }
             }
           },
           scales: {
             x: {
-              title: { display: true, text: `ต้นทุนผง ${state.settings.gramsPerCup}g (฿)`, color: theme.text },
+              title: { display: true, text: tr(`ต้นทุนผง ${state.settings.gramsPerCup}g (฿)`, `Powder Cost ${state.settings.gramsPerCup}g (฿)`), color: theme.text },
               ticks: { color: theme.text },
               grid: { color: theme.grid }
             },
             y: {
               min: 0,
               max: 5,
-              title: { display: true, text: 'คะแนนความพึงพอใจ (0–5)', color: theme.text },
+              title: { display: true, text: tr('คะแนนความพึงพอใจ (0–5)', 'Tasting Score (0–5)'), color: theme.text },
               ticks: { color: theme.text },
               grid: { color: theme.grid }
             }
@@ -3926,7 +3934,7 @@
     ctx.font = '700 19px "Plus Jakarta Sans", sans-serif';
     ctx.fillText('TASTING IMPRESSION', rx, 774);
 
-    const quote = String(t.note || m.note || 'กลิ่นหอมสดชื่น ละมุนลิ้น เหมาะชงดื่มเองที่บ้าน').trim();
+    const quote = String(t.note || m.note || tr('กลิ่นหอมสดชื่น ละมุนลิ้น เหมาะชงดื่มเองที่บ้าน', 'Fresh aroma, silky smooth & crafted at home')).trim();
     ctx.fillStyle = '#FFFFFF';
     ctx.font = '600 24px "IBM Plex Sans Thai", sans-serif';
     const line1 = quote.slice(0, 34);

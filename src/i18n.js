@@ -355,6 +355,7 @@
     '☀️ บ่ายสบายๆ • ชงเติมโฟกัสสงบได้อีกแก้ว': '☀️ Calm Afternoon • Perfect for a Focus Cup',
     '🌙 ช่วงเย็น • แนะนำระวังคาเฟอีนก่อนนอน': '🌙 Evening • Watch Caffeine Before Bed',
     '✨ กระปุกหลักที่เปิดอยู่': '✨ Active Opened Tin',
+    '🍵 ชงตัวนี้เลย': '🍵 Brew This',
     '📅 คิวเปิดถัดไป (BBF ใกล้สุด)': '📅 Next to Open (Earliest BBF)',
     'กำลังเปิดชิมอยู่ ควรดื่มให้ทันความสด': 'Currently open — enjoy while peak fresh',
     'ยังไม่มีกระปุกเปิด เลือกตัวที่พร้อมชงที่สุด': 'No opened tin yet — best tin ready to brew',
@@ -492,6 +493,104 @@
     'ติดตั้งแอป (Install app)': 'Install app',
     'หรือกดปุ่มด้านล่างถ้าเบราว์เซอร์รองรับ': 'or tap the button below if supported',
 
+    // Deal Checker Verdicts, Engine Labels, Stamp Descriptions & Modals
+    'ราคาปกติ': 'Fair Price',
+    'กรอกน้ำหนัก': 'Enter Weight',
+    'คุ้มมาก! น่ากด': 'Great Deal! Buy Now',
+    'สูงกว่าค่าเฉลี่ยพอร์ต': 'Above Portfolio Avg',
+    'ล็อตแรก': 'First Lot',
+    'สุ่มจากคลังพร้อมชงของคุณวันนี้ ✨': 'Random pick from your ready stash ✨',
+    '⚖️ คะแนนความคุ้มค่าต่อรสชาติเท่ากันเป๊ะ!': '⚖️ Exact tie on flavor-per-baht value!',
+    'บันทึกชงมัทฉะแก้วแรก': 'Log your very first matcha cup',
+    'ชงต่อเนื่อง 7 วันติด': 'Brew 7 consecutive days',
+    'ประหยัดกว่าคาเฟ่สะสม ฿1,000': 'Save ฿1,000 total vs cafes',
+    'ประหยัดกว่าคาเฟ่สะสม ฿5,000': 'Save ฿5,000 total vs cafes',
+    'สะสมครบทั้งแหล่ง Uji & Yame': 'Collect both Uji & Yame origins',
+    'ให้คะแนนชิม 5 ด้านครบ 3 แบรนด์': 'Rate 5-axis tasting for 3 brands',
+    'สะสมมัทฉะในคลัง 5 แบรนด์ขึ้นไป': 'Collect 5+ matcha brands in vault',
+    'คุมเปิดไม่เกิน 2 กระปุก & แช่ฟรีซ': 'Keep ≤2 open tins & store in freezer',
+
+    // Empty State Spotlight, Brew Activity, Mood Picker, Wishlist, Encyclopedia & Modals
+    'เริ่มต้นคลังมัทฉะส่วนตัวของคุณ 🍵': 'Start Your Personal Matcha Vault 🍵',
+    'เพิ่มมัทฉะกระปุกแรกเพื่อเริ่มคำนวณต้นทุนต่อแก้ว ติดตามความสด BBF และดูกราฟพอร์ต': 'Add your first matcha tin to track cup cost, BBF freshness & portfolio charts',
+    '+ เพิ่มมัทฉะกระปุกแรก': '+ Add Your First Tin',
+    '🍵 ลองพอร์ตตัวอย่าง': '🍵 Try Demo Portfolio',
+    'ไม่ได้ชง': 'No brew',
+    'ชงบ่อยสุด:': 'Top brewed:',
+    'คืนกรัม': 'Restore g',
+    'ไม่มีมัทฉะคงเหลือเพียงพอในคลัง': 'No matcha with enough grams in stock',
+    'ลบรูป': 'Delete Photo',
+    'รุ่นย่อย (เลือกทีหลังได้)': 'Sub-Model (Pick Anytime)',
+    '— ยังไม่ระบุรุ่น —': '— Select Model —',
+    'น้ำหนัก (g)': 'Weight (g)',
+    'น้ำหนัก (กรัม)': 'Weight (g)',
+    'ใส่ราคา': 'Add Price',
+    '🛒 ซื้อแล้ว ย้ายเข้าคลัง': '🛒 Bought — Move to Stock',
+    '❤️ ใส่ Wishlist': '❤️ Wishlist',
+    '+ เข้าคลังเลย': '+ Add Stock',
+    'ประหยัด ~': 'Save ~',
+    'คงเหลือ:': 'Remaining:',
+    'คงเหลือรวม:': 'Total Left:',
+    'ล็อตใหม่:': 'New Lot:',
+    'ต้นทุนเฉลี่ยใหม่:': 'New Avg Cost:',
+    'กรอกน้ำหนักที่ซื้อเพิ่ม': 'Enter added grams',
+    '+1 แก้ว': '+1 Cup',
+    'เพิ่มแก้วที่ซ้ำกันอีก 1 แก้ว': 'Duplicate +1 cup',
+    'นมวัวสด': 'Fresh Milk',
+    'นมโอ๊ต': 'Oat Milk',
+    'น้ำมะพร้าว': 'Coconut Water',
+    'ยูซุโซดา': 'Yuzu Soda',
+    '— ยังไม่มีมัทฉะในคลัง —': '— No Matcha in Stock —',
+    'ควรสำรองข้อมูล (.json)': 'Backup recommended (.json)',
+    'สลับภาษา ไทย / English': 'Switch Language (TH / EN)',
+    'สลับโหมดมืด/สว่าง': 'Toggle Dark / Light Mode',
+    'ยังไม่มีรายการชงออก — แตะปุ่ม "🍵 ชงแก้วนี้" บนการ์ดเพื่อเริ่มบันทึกได้เลย': 'No brews logged yet — tap "🍵 Brew Cup" on any tin card to start',
+    'ยังไม่มีภาพบันทึกแก้วที่ชง — กด "📷 เพิ่มรูปแก้วนี้" เพื่อเริ่มเก็บเทียบสีชาได้เลย (เก็บบน IndexedDB แยกจากคลัง ไม่กินโควตา)': 'No cup photos yet — tap "📷 Add Cup Photo" to start your Matcha Photo Journal',
+    'ยังไม่มีมัทฉะคงเหลือในคลัง — กด "+ เพิ่มมัทฉะ" เพื่อเริ่มสะสมคลังก่อนนะครับ 🍵': 'No remaining matcha in stock — tap "+ Add Matcha" to add your first tin 🍵',
+
+    // Common Toasts & Confirm Dialogs
+    'บันทึกตัวโปรดเรียบร้อยแล้ว': 'Favorites saved!',
+    'บันทึกภาพแก้วมัทฉะเรียบร้อยแล้ว!': 'Matcha cup photo saved!',
+    'ลบรูปเรียบร้อยแล้ว': 'Photo deleted',
+    'อัปเดตสูตรคำนวณต้นทุนทั้งแอปเรียบร้อยแล้ว': 'Cost formula updated across the app!',
+    'ดาวน์โหลดไฟล์สำรองข้อมูล (.json) เรียบร้อยแล้ว': 'Backup file (.json) downloaded!',
+    'กู้คืนข้อมูลคลังมัทฉะเรียบร้อยแล้ว!': 'Matcha vault restored from backup!',
+    'ไฟล์สำรองไม่ถูกต้อง กรุณาเลือกไฟล์ .json ของ EVE Matcha': 'Invalid backup file — please choose an EVE Matcha .json file',
+    'ยืนยันโหลดพอร์ตตัวอย่าง 12 แบรนด์ (ข้อมูลปัจจุบันในเครื่องจะถูกแทนที่)?': 'Load 12-brand demo portfolio? (Your current local data will be replaced)',
+    'โหลดพอร์ตตัวอย่าง 12 แบรนด์เรียบร้อยแล้ว': '12-brand demo portfolio loaded!',
+    'โหลดพอร์ตตัวอย่าง 12 แบรนด์แล้ว — ลองเล่นดูได้เลย!': '12-brand demo loaded — explore all tabs!',
+    'เปิดโหมดลองเล่นพอร์ตตัวอย่าง 12 แบรนด์แล้ว — ลองกดดูทุกแท็บได้เลย!': 'Demo mode active (12 brands) — feel free to explore!',
+    'ล้างคลังมัทฉะเป็น 0 เพื่อเริ่มจดคลังส่วนตัวของคุณเองใช่ไหม? (สูตรชง 9 เมนูจะยังอยู่ครบ)': 'Reset inventory to 0 tins to start your own vault? (Your 9 recipes stay intact)',
+    'คัดลอกลิงก์แชร์ให้เพื่อนเรียบร้อยแล้ว! ส่งทาง LINE/DM ได้เลย 🍵': 'App link copied! Share with your matcha friends 🍵',
+    'คัดลอกสูตรชงพร้อมส่งให้เพื่อนแล้ว! 🍵': 'Recipe copied & ready to share! 🍵',
+    'คัดลอกคำสั่ง SQL แล้ว!': 'SQL copied to clipboard!',
+    'คัดลอกไม่สำเร็จ': 'Copy failed',
+    'ครบเวลาตีชาแล้ว! พร้อมเสิร์ฟ 🍵': 'Whisk timer done! Ready to serve 🍵',
+    'กระปุกนี้หมดแล้วครับ': 'This tin is empty',
+    'ไม่มีมัทฉะคงเหลือในคลังแล้วครับ': 'No remaining matcha in stock',
+    'ต้องมีมัทฉะอย่างน้อย 2 กระปุกในคลังเพื่อเทียบกันครับ': 'Add at least 2 matcha tins to compare',
+    'กรุณากรอกชื่อแบรนด์มัทฉะ': 'Please enter a matcha brand name',
+    'กรุณากรอกชื่อสูตร': 'Please enter a recipe name',
+    'กรุณากรอกน้ำหนักกรัมก่อน': 'Please enter grams first',
+    'กรุณากรอกน้ำหนักกรัมที่ซื้อเพิ่ม': 'Please enter restock grams',
+    'กรุณาเลือกหรือกรอกชื่อยี่ห้อที่อยากลอง': 'Please pick or enter a brand name',
+    'ลิงก์ร้านต้องขึ้นต้นด้วย http:// หรือ https://': 'Shop URL must start with http:// or https://',
+    'บันทึกการตั้งค่า Cloud Sync แล้ว': 'Cloud Sync settings saved',
+    '☁️ ส่งข้อมูลขึ้น Cloud เรียบร้อยแล้ว!': '☁️ Pushed to Cloud successfully!',
+    '⬇️ ดึงข้อมูลล่าสุดจาก Cloud เรียบร้อยแล้ว!': '⬇️ Pulled latest data from Cloud!',
+    'กรุณากรอก Supabase URL, Key และ Sync Key ก่อน': 'Please fill in Supabase URL, Key & Sync Key first',
+    'Supabase URL ต้องขึ้นต้นด้วย https://': 'Supabase URL must start with https://',
+    'ส่งขึ้น Cloud ไม่สำเร็จ ตรวจสอบ URL/Key และตาราง eve_matcha_sync': 'Cloud push failed — check URL/Key & eve_matcha_sync table',
+    'ดึงข้อมูลจาก Cloud ไม่สำเร็จ ตรวจสอบการตั้งค่า Supabase': 'Cloud pull failed — check your Supabase settings',
+    'ดึงข้อมูลจาก Cloud มาแทนที่ข้อมูลในเครื่องนี้ใช่ไหม? (แนะนำสำรองไฟล์ .json ก่อนหากมีการแก้ไขค้างไว้)': 'Replace local data with Cloud backup? (Export .json first if you have unsaved edits)',
+    'ไม่พบข้อมูลในห้องนี้': 'No synced data found for this Sync Key',
+    'เปลี่ยนรูปพื้นหลังเป็นแก้วของคุณแล้ว! ✨': 'Backdrop updated with your cup photo! ✨',
+    'เปิดหน้าต่างแชร์/บันทึกลงรูปภาพแล้ว! 📸': 'Share / Save to Photos sheet opened! 📸',
+    'ยังไม่มีกระปุกที่เปิดชิมหรือมีวันหมดอายุ BBF ให้สร้างแจ้งเตือนครับ': 'No open tins or BBF dates available for calendar alerts',
+    '⚠️ พื้นที่จัดเก็บในเบราว์เซอร์เต็ม! กรุณาส่งออกไฟล์สำรอง (.json) หรือลบรูปเก่าออก': '⚠️ Browser storage full! Please export .json backup or delete old photos',
+    '⚠️ ไม่สามารถบันทึกข้อมูลลงเครื่องได้': '⚠️ Could not save data locally',
+    'แตะค้างที่รูปด้านบนแล้วเลือก "บันทึกลงรูปภาพ" หรือกดปุ่มดาวน์โหลด PNG ได้เลยครับ': 'Long-press the image above to Save to Photos, or tap Download PNG',
+
     // 52 Japanese Matcha Encyclopedia Profiles
     'เข้มข้น คุ้มสุด เหมาะชงลาเต้ประจำวัน & ทำขนม': 'Bold & best value — ideal for everyday lattes & baking',
     'สดชื่น ดื่มง่าย รุ่นฮิตสำหรับลาเต้ & Usucha': 'Crisp & easy-drinking — crowd-favorite for lattes & Usucha',
@@ -613,7 +712,6 @@
     [/^คงเหลือ\s+(\d+)%$/, '$1% left'],
     [/^ไม่ใส่น้ำแข็ง\s*•\s*(\d+)s$/, 'No ice • $1s'],
     [/^ดูทั้งหมด\s*\((\d+)\s*แก้ว\)$/, 'Show all ($1 cups)'],
-    [/^📅\s*ปฏิทินชงวันที่\s+(.+)$/, '📅 Brew Log: $1'],
     [/^📦\s*เติมสต็อก:\s+(.+)$/, '📦 Restock: $1'],
     [/^คงเหลือปัจจุบัน\s+([\d,.]+)g\s*•\s*ต้นทุนเดิม\s+฿([\d,.]+)\/g$/, 'Current: $1g • Prev avg: ฿$2/g'],
     [/^🟢\s*รอบนี้ถูกกว่าเดิม\s+([-\d.]+)\s*฿\/g$/, '🟢 Cheaper by $1 ฿/g'],
@@ -623,7 +721,42 @@
     [/^(.+?)\s*•\s*มี\s*(\d+)\s*รุ่นย่อย$/, '$1 • $2 models'],
     [/^ซื้อจาก\s+(.+)$/, 'Shop: $1'],
     [/^แกน X = ต้นทุนผง\s*([\d.]+)\s*g.+$/, 'X = Powder Cost ($1g, left = cheaper) • Y = Tasting Score (rated tins only)'],
-    [/^([\d,.]+)\s*แก้ว\s*•\s*([\d.]+)\s*g\s*•\s*คาเฟอีน\s*~(\d+)\s*mg$/, '$1 cups • $2g • Caffeine ~$3mg']
+    [/^([\d,.]+)\s*แก้ว\s*•\s*([\d.]+)\s*g\s*•\s*คาเฟอีน\s*~(\d+)\s*mg$/, '$1 cups • $2g • Caffeine ~$3mg'],
+    [/^รวม\s+(\d+)\s+แก้ว\s+\(([\d.]+)g\):$/, 'Total $1 cup(s) ($2g):'],
+    [/^🍵\s*บันทึกชงแก้วนี้\s*\(-([\d.]+)\s*g\)$/, '🍵 Log This Brew (-$1g)'],
+    [/^แก้วที่\s+(\d+):\s*(.+)$/, (_, n, rest) => `Cup #${n}: ${translateText(rest, 'en')}`],
+    [/^📅\s*ปฏิทินชงวันที่\s+(.+)$/, (_, d) => `📅 Brew Log: ${translateText(d, 'en')}`],
+    [/^แนะนำแก้วนี้เลย\s*•\s*(.+)$/, 'Top Pick • $1'],
+    [/^ต้นทุนเฉลี่ยจริง\s+฿([\d,.]+)\/แก้ว$/, 'Actual avg ฿$1/cup'],
+    [/^(.+?)\s+\((\d+)\s+รายการ\s*•\s*([\d,.]+)g\)$/, '$1 ($2 tins • $3g)'],
+    [/^(.+?)\s*•\s*(\d+)\s+แก้ว\s*\(([\d.]+)g\)$/, '$1 • $2 cups ($3g)'],
+    [/^(.+?)\s*•\s*ไม่ได้ชง$/, '$1 • No brew'],
+    [/^ถูกกว่าพอร์ต\s*(.+)$/, 'Cheaper than avg $1'],
+    [/^สูงกว่าพอร์ต\s*(.+)$/, 'Above avg $1'],
+    [/^บันทึกคะแนนชิม\s+(.+?)\s+เรียบร้อยแล้ว!$/, 'Saved tasting score for $1!'],
+    [/^อัปเดต\s+(.+?)\s+เรียบร้อยแล้ว$/, 'Updated $1!'],
+    [/^เพิ่ม\s+(.+?)\s+เข้าคลังเรียบร้อยแล้ว!$/, 'Added $1 to stock!'],
+    [/^ลบ\s+(.+?)\s+เรียบร้อยแล้ว$/, 'Deleted $1'],
+    [/^ปรับอัตราการดื่มเป็น\s+([\d.]+)\s+แก้ว\/วันแล้ว$/, 'Daily rate set to $1 cup(s)/day'],
+    [/^เปิดชิม\s+(.+?)\s+\(นับความสดตู้เย็น 1–2 เดือน\)$/, 'Opened $1 (1–2 mo fridge freshness)'],
+    [/^ย้าย\s+(.+?)\s+เข้าช่องฟรีซ \(เก็บได้ 1 ปี\)$/, 'Moved $1 to freezer (1 yr storage)'],
+    [/^เทียบกับ\s+(.+?)\s+แล้ว! ⚖️$/, 'Comparing with $1! ⚖️'],
+    [/^เพิ่ม\s+(.+?)\s+ลง Wishlist แล้ว ❤️$/, 'Added $1 to Wishlist ❤️'],
+    [/^เลือกรุ่น\s+(.+?)\s+แล้ว$/, 'Selected model $1'],
+    [/^ส่งแจ้งเตือน\s+(\d+)\s+รายการเข้าปฏิทินแล้ว! 📅$/, 'Sent $1 alerts to Calendar! 📅'],
+    [/^ดาวน์โหลดปฏิทินแจ้งเตือน\s+(\d+)\s+รายการ \(\.ics\) แล้ว.+$/, 'Downloaded $1 calendar alerts (.ics) — tap to add to Apple Calendar! 📅'],
+    [/^ดาวน์โหลด\s+(.+?)\s+แล้ว.+$/, 'Downloaded $1!'],
+    [/^เติมสต็อก\s+(.+?)\s+\+([\d,.]+)g\s+\(เฉลี่ยใหม่ ฿([\d,.]+)\/g\)\s+แล้ว!$/, 'Restocked $1 +$2g (New avg ฿$3/g)!'],
+    [/^บันทึกชง\s+(.+?)\s+\(-([\d.]+)g • ฿([\d,.]+)\)\s+คงเหลือ\s+([\d,.]+)g$/, 'Logged $1 (-$2g • ฿$3) • $4g left'],
+    [/^บันทึกลงปฏิทิน\s+(\d+)\s+แก้ว\s+\((.+?)\s*•\s*ไม่ตัดสต็อก\)$/, 'Logged $1 cup(s) on $2 (calendar only)'],
+    [/^ลบรายการและคืนสต็อก\s+(.+?)\s+\(\+([\d.]+)g\)\s+เรียบร้อยแล้ว$/, 'Removed & restored $1 (+$2g)'],
+    [/^ลบรายการ\s+(.+?)\s+ออกจากปฏิทินแล้ว$/, 'Removed $1 from calendar'],
+    [/^ต้องการลบ "(.+?)" ออกจากคลังใช่ไหม\?$/, 'Delete "$1" from your stock?'],
+    [/^ต้องการลบสูตร "(.+?)" ใช่ไหม\?$/, 'Delete recipe "$1"?'],
+    [/^ลบรายการชง "(.+?)" \(-([\d.]+)g\) และคืนกรัมเข้าคลังใช่ไหม\?$/, 'Delete brew log "$1" (-$2g) and restore grams?'],
+    [/^⚠️ เปิดพร้อมกัน\s+(\d+)\/(\d+)\s+กระปุกแล้ว.+$/, '⚠️ $1/$2 tins open simultaneously — enjoy within 1–2 months!'],
+    [/^ล้างคลังเป็น 0 เรียบร้อย!.+$/, 'Inventory cleared to 0 tins! Tap "+ Add Matcha" to start 🍵'],
+    [/^ยินดีต้อนรับสู่\s+(.+?)\s+🍵.+$/, 'Welcome to $1 🍵 Tap "+ Add Matcha" to begin!']
   ];
 
   function translateText(raw, lang = 'th') {
@@ -636,6 +769,18 @@
 
     if (Object.prototype.hasOwnProperty.call(PHRASE_MAP, trimmed)) {
       return lead + PHRASE_MAP[trimmed] + tail;
+    }
+
+    // Handle leading bullet / icon prefixes (e.g. "• ", "💡 ") before checking PHRASE_MAP
+    const prefixMatch = trimmed.match(/^((?:•|💡|✨|🍵|📅|📦)\s+)(.+)$/);
+    if (prefixMatch && Object.prototype.hasOwnProperty.call(PHRASE_MAP, prefixMatch[2])) {
+      return lead + prefixMatch[1] + PHRASE_MAP[prefixMatch[2]] + tail;
+    }
+
+    // Handle trailing gram suffix on recipe/drink names (e.g. "Usucha (ชงใสดั้งเดิม) (2g)")
+    const gramSuffixMatch = trimmed.match(/^(.+?)\s+(\([\d.]+g\))$/);
+    if (gramSuffixMatch && Object.prototype.hasOwnProperty.call(PHRASE_MAP, gramSuffixMatch[1])) {
+      return lead + PHRASE_MAP[gramSuffixMatch[1]] + ' ' + gramSuffixMatch[2] + tail;
     }
 
     for (let i = 0; i < PATTERN_RULES.length; i++) {
@@ -664,11 +809,18 @@
         .replace(/ประหยัดกว่าคาเฟ่/g, 'Save vs cafe')
         .replace(/\/แก้ว/g, '/cup')
         .replace(/นมเย็น/g, 'Cold Milk')
+        .replace(/คงเหลือ/g, 'Left')
+        .replace(/ต้นทุนแก้วนี้/g, 'Est. cup')
         .replace(/รับเข้า/g, 'In')
         .replace(/ชงไป/g, 'Used')
-        .replace(/เหลือ/g, 'Left')
-        .replace(/ถูกกว่า/g, 'Cheaper by')
-        .replace(/สูงกว่า/g, 'Higher by')
+        .replace(/• เหลือ/g, '• Left')
+        .replace(/สูงกว่าค่าเฉลี่ยพอร์ต/g, 'Above portfolio avg')
+        .replace(/ถูกกว่าพอร์ต/g, 'Cheaper than avg')
+        .replace(/สูงกว่าพอร์ต/g, 'Above avg')
+        .replace(/• ไม่ตัดสต็อก/g, '• No stock deduct')
+        .replace(/ไม่ตัดสต็อก/g, 'No stock deduct')
+        .replace(/มัทฉะนอกคลัง \/ คาเฟ่/g, 'External / Cafe Matcha')
+        .replace(/(\d{1,2})\s+(ม\.ค\.|ก\.พ\.|มี\.ค\.|เม\.ย\.|พ\.ค\.|มิ\.ย\.|ก\.ค\.|ส\.ค\.|ก\.ย\.|ต\.ค\.|พ\.ย\.|ธ\.ค\.)\s+(\d{2})/g, (_, d, m, be2) => `${d} ${THAI_MONTH_MAP[m] || m} ${2500 + Number(be2) - 543}`)
         .replace(/กระปุกนี้เปิดอยู่/g, 'This tin is currently open')
         .replace(/แนะนำชงเคลียร์ความสดก่อน!/g, 'drink soon for peak aroma!')
         .replace(/วันหมดอายุ BBF/g, 'Closest BBF')
