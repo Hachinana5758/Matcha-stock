@@ -548,9 +548,14 @@
                 <h2 class="text-sm font-extrabold">คิวเปิดกระปุกถัดไป (เรียงตามวันหมดอายุ BBF ใกล้สุด)</h2>
                 <p class="text-xs" style="color: var(--text-secondary);">แช่ช่องฟรีซเก็บได้ 1 ปี (พักให้หายเย็นก่อนเปิด) • เปิดแล้วแช่ตู้เย็นธรรมดานับความสด 1–2 เดือน</p>
               </div>
-              <button id="btnExportAllIcs" type="button" class="px-3 py-1.5 rounded-xl surface-card text-[11px] font-bold hover:opacity-85 transition flex items-center gap-1.5 shrink-0">
-                <span>📅 เตือนเข้าปฏิทิน iPhone (.ics)</span>
-              </button>
+              <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                <button id="btnExportStockCardFromInv" type="button" class="px-3 py-1.5 rounded-xl matcha-gradient text-white text-[11px] font-bold hover:opacity-95 transition flex items-center gap-1.5">
+                  <span>📸 การ์ดสรุปคลัง &amp; สถิติ</span>
+                </button>
+                <button id="btnExportAllIcs" type="button" class="px-3 py-1.5 rounded-xl surface-card text-[11px] font-bold hover:opacity-85 transition flex items-center gap-1.5">
+                  <span>📅 เตือนเข้าปฏิทิน iPhone (.ics)</span>
+                </button>
+              </div>
             </div>
             <div id="bbfQueueGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
           </div>
@@ -1532,12 +1537,13 @@ create policy "allow_room_sync" on public.eve_matcha_sync
         <button id="btnCloseExportModal" type="button" class="p-1.5 rounded-lg hover:bg-black/5" aria-label="ปิด"><i data-lucide="x" class="w-4 h-4"></i></button>
       </div>
 
-      <!-- 4 Aesthetic Templates -->
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-1 p-1 rounded-2xl" style="background-color: var(--bg-subtle);">
-        <button id="btnTemplateReceipt" type="button" class="subtab-btn active text-center text-[11px] px-1.5">🧾 ใบเสร็จ</button>
-        <button id="btnTemplatePersona" type="button" class="subtab-btn text-center text-[11px] px-1.5">✨ Persona</button>
-        <button id="btnTemplateReview" type="button" class="subtab-btn text-center text-[11px] px-1.5">⭐ รีวิวกระปุก</button>
-        <button id="btnTemplateMagazine" type="button" class="subtab-btn text-center text-[11px] px-1.5">📖 นิตยสาร</button>
+      <!-- 5 Aesthetic Templates -->
+      <div class="grid grid-cols-3 sm:grid-cols-5 gap-1 p-1 rounded-2xl" style="background-color: var(--bg-subtle);">
+        <button id="btnTemplateReceipt" type="button" class="subtab-btn active text-center text-[11px] px-1">🧾 ใบเสร็จ</button>
+        <button id="btnTemplateStock" type="button" class="subtab-btn text-center text-[11px] px-1">📦 คลัง &amp; สถิติ</button>
+        <button id="btnTemplatePersona" type="button" class="subtab-btn text-center text-[11px] px-1">✨ Persona</button>
+        <button id="btnTemplateReview" type="button" class="subtab-btn text-center text-[11px] px-1">⭐ รีวิว</button>
+        <button id="btnTemplateMagazine" type="button" class="subtab-btn text-center text-[11px] px-1">📖 นิตยสาร</button>
       </div>
 
       <!-- Review Card Brand Picker (visible only in Review Card mode) -->

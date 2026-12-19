@@ -317,4 +317,24 @@ test('Multi-Currency Engine: converts THB <-> JPY/USD & formats symbols cleanly'
   assert.equal(E.formatMoney(345, { ...fx, currency: 'USD' }, 2), '$10.00');
 });
 
+test('Stock & Stats Summary Card Engine: prioritizes opened tins, caps rows & tracks overflow cleanly', () => {
+  const sample = ITEMS.map((it, i) => ({
+    ...it,
+    status: i === 5 ? 'opened' : 'freezer',
+    grams: i === 0 ? 0 : it.grams
+  }));
+  const logs = [
+    { date: '2026-12-18', gramsUsed: 4, costThb: 45 },
+    { date: '2026-12-19', gramsUsed: 4, costThb: 45 }
+  ];
+  const sum = E.buildStockStatsSummary(sample, logs, CFG, null, 8);
+  assert.equal(sum.activeCount, 11);
+  assert.equal(sum.emptyCount, 1);
+  assert.equal(sum.visibleTins.length, 8);
+  assert.equal(sum.overflowCount, 3);
+  assert.equal(sum.visibleTins[0].status, 'opened');
+  assert.equal(sum.totalCupsBrewed, 2);
+  assert.equal(sum.totalSavedThb, 220);
+});
+
 console.log(`\n📊 Summary: ${passed} passed, 0 failed\n`);

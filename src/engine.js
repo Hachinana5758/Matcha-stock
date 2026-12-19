@@ -1109,6 +1109,66 @@
     return `${sign}${meta.symbol}${absStr}`;
   }
 
+  function buildStockStatsSummary(items, brewLogs, settings, streakInfo, maxRows = 8) {
+    const list = Array.isArray(items) ? items : [];
+    const logs = Array.isArray(brewLogs) ? brewLogs : [];
+    const s = settings || {};
+    const m = calcPortfolioMetrics(list, s);
+    const streak = streakInfo || calcBrewStreak(logs);
+    const runway = calcStockRunwayMonths(m.estCups, s.cupsPerDay || 1);
+    const cafeAvg = safeNum(s.cafeAvgThb, 155);
+    const totalSavedThb = logs.reduce((acc, l) => acc + Math.max(0, cafeAvg - safeNum(l?.costThb, m.latteCost)), 0);
+    const usedPct = m.totalInitialGrams > 0
+      ? Math.round((m.totalBrewedGrams / m.totalInitialGrams) * 100)
+      : 0;
+
+    const activeTins = list
+      .filter((t) => t && safeNum(t.grams, 0) > 0 && t.status !== 'empty')
+      .map((t) => {
+        const g = Math.max(0, safeNum(t.grams, 0));
+        const initG = Math.max(g, safeNum(t.initialGrams, g));
+        const pctLeft = initG > 0 ? Math.round((g / initG) * 100) : 0;
+        const perGram = initG > 0 ? safeNum(t.paidThb, 0) / initG : 0;
+        return {
+          id: t.id,
+          name: String(t.name || 'Matcha'),
+          tier: t.tier || 'Daily Driver',
+          origin: t.origin || 'Japan',
+          status: t.status || 'sealed',
+          grams: Number(g.toFixed(1)),
+          initialGrams: Number(initG.toFixed(1)),
+          pctLeft,
+          perGram: Number(perGram.toFixed(2)),
+          bbf: t.bbf || ''
+        };
+      })
+      .sort((a, b) => {
+        const aOpen = a.status === 'opened' ? 0 : 1;
+        const bOpen = b.status === 'opened' ? 0 : 1;
+        if (aOpen !== bOpen) return aOpen - bOpen;
+        return b.grams - a.grams;
+      });
+
+    const visibleTins = activeTins.slice(0, maxRows);
+    const overflowTins = activeTins.slice(maxRows);
+    const overflowGrams = Number(overflowTins.reduce((sum, t) => sum + t.grams, 0).toFixed(1));
+    const emptyCount = list.filter((t) => !t || safeNum(t.grams, 0) <= 0 || t.status === 'empty').length;
+
+    return {
+      metrics: m,
+      streak,
+      runway,
+      totalCupsBrewed: logs.length,
+      usedPct,
+      totalSavedThb: Number(totalSavedThb.toFixed(2)),
+      activeCount: activeTins.length,
+      emptyCount,
+      visibleTins,
+      overflowCount: overflowTins.length,
+      overflowGrams
+    };
+  }
+
   const engine = {
     safeNum,
     escapeHtml,
@@ -1127,6 +1187,7 @@
     generateMatchaIcs,
     calcMonthlyRecap,
     calcMatchaAchievements,
+    buildStockStatsSummary,
     DEFAULT_FX,
     getCurrencyMeta,
     convertThbToCurrency,

@@ -4090,6 +4090,277 @@
     setPosterPreviewFromCanvas(canvas, `matcha_review_${localDate}.png`);
   }
 
+  // Template 5: Remaining Stock & Live Stats Vault Card (9:16 IG Story / Shareable Summary)
+  async function renderStockStatsTemplate(bgImg, crestImg) {
+    const streak = E.calcBrewStreak(state.brewLogs);
+    const s = E.buildStockStatsSummary(state.inventory, state.brewLogs, state.settings, streak, 8);
+    const m = s.metrics;
+    const localDate = E.formatLocalIsoDate(new Date());
+    const brandTitle = (state.settings.profileName || 'EVE MATCHA').trim().toUpperCase();
+
+    const canvas = document.createElement('canvas');
+    canvas.width = 1080;
+    canvas.height = 1920;
+    const ctx = canvas.getContext('2d');
+
+    // Deep Kyoto Emerald Base
+    ctx.fillStyle = '#0F2218';
+    ctx.fillRect(0, 0, 1080, 1920);
+
+    // Top Atmospheric Kyoto Photo Backdrop with Smooth Fade
+    if (bgImg) {
+      drawImageCover(ctx, bgImg, 0, 0, 1080, 420);
+      const fade = ctx.createLinearGradient(0, 0, 0, 430);
+      fade.addColorStop(0, 'rgba(11, 26, 19, 0.58)');
+      fade.addColorStop(0.65, 'rgba(15, 34, 24, 0.84)');
+      fade.addColorStop(1, '#0F2218');
+      ctx.fillStyle = fade;
+      ctx.fillRect(0, 0, 1080, 430);
+    }
+
+    // Header Crest + Studio Name + Active Tins Pill
+    if (crestImg) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(96, 108, 34, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.drawImage(crestImg, 62, 74, 68, 68);
+      ctx.restore();
+    }
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#E5C88B';
+    ctx.font = '700 22px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(`${brandTitle}  •  MATCHA VAULT`, 148, 116, 520);
+
+    drawRoundedRect(ctx, 690, 78, 328, 58, 29);
+    ctx.fillStyle = 'rgba(15, 34, 24, 0.78)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(223, 193, 132, 0.6)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#F2D28B';
+    ctx.font = '800 20px "JetBrains Mono", monospace';
+    ctx.fillText(`${s.activeCount} ACTIVE  •  ${m.openCount} OPEN`, 854, 114, 300);
+
+    // Editorial Main Heading
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = 'italic 700 66px "Cormorant Garamond", Georgia, serif';
+    ctx.fillText(tr('Matcha Stock & Stats', 'Matcha Stock & Stats'), 62, 224, 956);
+    ctx.fillStyle = '#A7DFB9';
+    ctx.font = '600 24px "IBM Plex Sans Thai", sans-serif';
+    ctx.fillText(
+      tr(`สรุปสต็อกมัทฉะคงเหลือ & สถิติการชง ณ วันที่ ${formatThaiDate(localDate)}`, `Remaining Matcha Inventory & Brew Stats • ${formatThaiDate(localDate)}`),
+      62, 272, 956
+    );
+
+    // 2x2 Live Stats Grid (y: 310..566)
+    const statCards = [
+      {
+        label: tr('สต็อกคงเหลือ (REMAINING)', 'REMAINING STOCK'),
+        val: `${fmt(m.totalGrams, 0)}g`,
+        sub: tr(`ชงได้อีก ~${fmt(m.estCups, 0)} แก้ว • ~${s.runway.months} เดือน`, `~${fmt(m.estCups, 0)} cups left • ~${s.runway.months} mo`),
+        accent: '#69D18D'
+      },
+      {
+        label: tr('ชงไปแล้ว (BREWED STATS)', 'BREWED SO FAR'),
+        val: tr(`${s.totalCupsBrewed} แก้ว`, `${s.totalCupsBrewed} cups`),
+        sub: tr(`ใช้ไป ${fmt(m.totalBrewedGrams, 0)}g (${s.usedPct}%) • หมด ${s.emptyCount}`, `${fmt(m.totalBrewedGrams, 0)}g used (${s.usedPct}%) • ${s.emptyCount} empty`),
+        accent: '#F2D28B'
+      },
+      {
+        label: tr('ชงต่อเนื่อง & ประหยัดสะสม', 'STREAK & CAFE SAVED'),
+        val: `${fmtMoney(s.totalSavedThb, 0)}`,
+        sub: tr(`🔥 ต่อเนื่อง ${s.streak.currentStreak} วัน (สูงสุด ${s.streak.longestStreak} วัน)`, `🔥 ${s.streak.currentStreak}d streak (Best ${s.streak.longestStreak}d)`),
+        accent: '#7AE6AE'
+      },
+      {
+        label: tr('มูลค่าคลัง & ต้นทุนเฉลี่ย', 'VAULT VALUE & AVG'),
+        val: `${fmtMoney(m.totalPaid, 0)}`,
+        sub: tr(`เฉลี่ย ${fmtMoney(m.avgPerGram, 2)}/g • ${m.brandCount} แบรนด์`, `Avg ${fmtMoney(m.avgPerGram, 2)}/g • ${m.brandCount} brands`),
+        accent: '#DFC184'
+      }
+    ];
+    statCards.forEach((c, idx) => {
+      const col = idx % 2;
+      const row = Math.floor(idx / 2);
+      const cx = 62 + col * 488;
+      const cy = 310 + row * 134;
+      drawRoundedRect(ctx, cx, cy, 468, 118, 22);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(223, 193, 132, 0.24)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#9DB8AA';
+      ctx.font = '700 17px "Plus Jakarta Sans", "IBM Plex Sans Thai", sans-serif';
+      ctx.fillText(c.label, cx + 24, cy + 34, 420);
+
+      ctx.fillStyle = c.accent;
+      ctx.font = '800 38px "JetBrains Mono", "IBM Plex Sans Thai", monospace';
+      ctx.fillText(c.val, cx + 24, cy + 78, 420);
+
+      ctx.fillStyle = '#DCE7E0';
+      ctx.font = '600 18px "IBM Plex Sans Thai", sans-serif';
+      ctx.fillText(c.sub, cx + 24, cy + 105, 420);
+    });
+
+    // 3-Tier Mix Segmented Strip (y: 590..672)
+    drawRoundedRect(ctx, 62, 590, 956, 86, 20);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    const tierCols = { 'Daily Driver': '#52B788', 'Mid-Premium': '#DFC184', 'Tasting / Special': '#C084FC' };
+    const totalG = Math.max(1, m.totalGrams);
+    const dG = m.tiers['Daily Driver']?.grams || 0;
+    const midG = m.tiers['Mid-Premium']?.grams || 0;
+    const spG = m.tiers['Tasting / Special']?.grams || 0;
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#DFC184';
+    ctx.font = '700 18px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('3-TIER MIX', 88, 624);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#DCE7E0';
+    ctx.font = '700 18px "JetBrains Mono", monospace';
+    ctx.fillText(`Daily ${fmt(dG, 0)}g  •  Mid ${fmt(midG, 0)}g  •  Special ${fmt(spG, 0)}g`, 992, 624, 720);
+
+    // Clipped segmented 3-tier pill
+    const tBarX = 88, tBarY = 642, tBarW = 904, tBarH = 16;
+    ctx.save();
+    drawRoundedRect(ctx, tBarX, tBarY, tBarW, tBarH, 8);
+    ctx.fillStyle = 'rgba(255,255,255,0.12)';
+    ctx.fill();
+    ctx.clip();
+    let segX = tBarX;
+    [
+      [dG, tierCols['Daily Driver']],
+      [midG, tierCols['Mid-Premium']],
+      [spG, tierCols['Tasting / Special']]
+    ].forEach(([gVal, col]) => {
+      const segW = Math.round(tBarW * (gVal / totalG));
+      if (segW > 0) {
+        ctx.fillStyle = col;
+        ctx.fillRect(segX, tBarY, segW, tBarH);
+        segX += segW;
+      }
+    });
+    ctx.restore();
+
+    // Remaining Stock Tin Inventory Panel (y: 700..1632)
+    drawRoundedRect(ctx, 62, 700, 956, 932, 28);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(223, 193, 132, 0.22)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#DFC184';
+    ctx.font = '800 21px "Plus Jakarta Sans", "IBM Plex Sans Thai", sans-serif';
+    ctx.fillText(tr('📦 รายการสต็อกคงเหลือรายกระปุก', '📦 REMAINING STOCK BY TIN'), 94, 748, 600);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#9DB8AA';
+    ctx.font = '700 19px "JetBrains Mono", monospace';
+    ctx.fillText(`${fmt(m.totalGrams, 0)}g / ${fmt(m.totalInitialGrams, 0)}g`, 986, 748, 300);
+
+    if (!s.visibleTins.length) {
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#9DB8AA';
+      ctx.font = '600 28px "IBM Plex Sans Thai", sans-serif';
+      ctx.fillText(tr('ยังไม่มีสต็อกมัทฉะคงเหลือในคลัง 🍵', 'No remaining matcha tins in vault yet 🍵'), 540, 1140, 860);
+    } else {
+      s.visibleTins.forEach((tin, idx) => {
+        const ry = 782 + idx * 98;
+        const barCol = tierCols[tin.tier] || '#52B788';
+        const statusTag = tin.status === 'opened'
+          ? '🟢 OPEN'
+          : (tin.status === 'freezer' ? '🧊 FREEZE' : '❄️ SEALED');
+
+        // Row Top Line: Status + Name (left) | Remaining g / Init g (right)
+        ctx.textAlign = 'left';
+        ctx.fillStyle = tin.status === 'opened' ? '#69D18D' : '#9DB8AA';
+        ctx.font = '800 17px "JetBrains Mono", monospace';
+        ctx.fillText(statusTag, 94, ry + 22);
+
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = '700 24px "Plus Jakarta Sans", "IBM Plex Sans Thai", sans-serif';
+        ctx.fillText(tin.name.length > 27 ? tin.name.slice(0, 26) + '…' : tin.name, 224, ry + 23, 470);
+
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#F2D28B';
+        ctx.font = '800 23px "JetBrains Mono", monospace';
+        ctx.fillText(`${fmt(tin.grams, 0)}g / ${fmt(tin.initialGrams, 0)}g (${tin.pctLeft}%)`, 986, ry + 23, 280);
+
+        // Row Sub-meta: Origin • Tier • BBF (left) | Cost/g (right)
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#9DB8AA';
+        ctx.font = '600 16px "JetBrains Mono", "IBM Plex Sans Thai", monospace';
+        const bbfTxt = tin.bbf ? ` • BBF ${formatThaiDate(tin.bbf)}` : '';
+        ctx.fillText(`${tin.origin} • ${tin.tier}${bbfTxt}`, 94, ry + 50, 660);
+
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#C9D8CF';
+        ctx.font = '700 17px "JetBrains Mono", monospace';
+        ctx.fillText(`${fmtMoney(tin.perGram, 2)}/g`, 986, ry + 50, 190);
+
+        // Clipped Remaining Fill Bar
+        const bx = 94, by = ry + 62, bw = 892, bh = 14;
+        ctx.save();
+        drawRoundedRect(ctx, bx, by, bw, bh, 7);
+        ctx.fillStyle = 'rgba(255,255,255,0.11)';
+        ctx.fill();
+        ctx.clip();
+        const fillW = Math.round(bw * (Math.max(0, Math.min(100, tin.pctLeft)) / 100));
+        if (fillW > 0) {
+          ctx.fillStyle = barCol;
+          ctx.fillRect(bx, by, fillW, bh);
+        }
+        ctx.restore();
+      });
+
+      if (s.overflowCount > 0) {
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#DFC184';
+        ctx.font = '700 21px "IBM Plex Sans Thai", "Plus Jakarta Sans", sans-serif';
+        ctx.fillText(
+          tr(`+ และอีก ${s.overflowCount} กระปุกในคลัง (${fmt(s.overflowGrams, 0)}g)`, `+ ${s.overflowCount} more tins in vault (${fmt(s.overflowGrams, 0)}g)`),
+          540, 1602, 860
+        );
+      }
+    }
+
+    // Bottom Gold Runway & Savings Pill (y: 1662..1788)
+    drawRoundedRect(ctx, 62, 1662, 956, 126, 26);
+    ctx.fillStyle = '#E5C88B';
+    ctx.fill();
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#12261C';
+    ctx.font = '800 31px "JetBrains Mono", "IBM Plex Sans Thai", monospace';
+    ctx.fillText(
+      tr(`ดื่ม ${s.runway.cupsPerDay} แก้ว/วัน  •  อยู่ได้อีก ~${s.runway.months} เดือน (~${s.runway.days} วัน)`, `${s.runway.cupsPerDay} cup/day  •  ~${s.runway.months} Months Runway (~${s.runway.days}d)`),
+      540, 1716, 900
+    );
+    ctx.font = '700 23px "IBM Plex Sans Thai", sans-serif';
+    ctx.fillText(
+      tr(`Home Latte ${fmtMoney(m.latteCost, 0)}  •  ประหยัดกว่าคาเฟ่ ${fmtMoney(m.saveMin, 0)}–${fmtMoney(m.saveMax, 0)}/แก้ว`, `Home Latte ${fmtMoney(m.latteCost, 0)}  •  Save ${fmtMoney(m.saveMin, 0)}–${fmtMoney(m.saveMax, 0)}/cup vs cafe`),
+      540, 1758, 900
+    );
+
+    ctx.fillStyle = 'rgba(246, 233, 204, 0.78)';
+    ctx.font = '600 22px "JetBrains Mono", monospace';
+    ctx.fillText(`evematchastock.vercel.app  •  ${localDate}`, 540, 1854);
+    ctx.textAlign = 'left';
+
+    setPosterPreviewFromCanvas(canvas, `matcha_stock_stats_${localDate}.png`);
+  }
+
   function populatePosterReviewSelect(preselectId = null) {
     const sel = document.getElementById('posterReviewMatchaSelect');
     if (!sel) return;
@@ -4102,6 +4373,7 @@
 
   async function renderActivePosterPreview() {
     document.getElementById('btnTemplateReceipt')?.classList.toggle('active', activePosterTemplate === 'receipt');
+    document.getElementById('btnTemplateStock')?.classList.toggle('active', activePosterTemplate === 'stock');
     document.getElementById('btnTemplatePersona')?.classList.toggle('active', activePosterTemplate === 'persona');
     document.getElementById('btnTemplateReview')?.classList.toggle('active', activePosterTemplate === 'review');
     document.getElementById('btnTemplateMagazine')?.classList.toggle('active', activePosterTemplate === 'magazine');
@@ -4121,7 +4393,8 @@
 
     const bgSrc = customPosterBgDataUrl || journalBg || '/assets/hero-matcha.jpg';
     const [bgImg, crestImg] = await Promise.all([loadImageAsync(bgSrc), loadImageAsync('/assets/logo-matcha.jpg')]);
-    if (activePosterTemplate === 'persona') await renderPersonaStoryTemplate(bgImg, crestImg);
+    if (activePosterTemplate === 'stock') await renderStockStatsTemplate(bgImg, crestImg);
+    else if (activePosterTemplate === 'persona') await renderPersonaStoryTemplate(bgImg, crestImg);
     else if (activePosterTemplate === 'review') await renderReviewCardTemplate(bgImg, crestImg, reviewItem);
     else if (activePosterTemplate === 'magazine') await renderMagazineTemplate(bgImg, crestImg);
     else await renderReceiptStoryTemplate(bgImg, crestImg);
@@ -4131,10 +4404,16 @@
     document.getElementById('exportPosterModal')?.classList.remove('hidden');
     renderActivePosterPreview();
   });
+  document.getElementById('btnExportStockCardFromInv')?.addEventListener('click', () => {
+    activePosterTemplate = 'stock';
+    document.getElementById('exportPosterModal')?.classList.remove('hidden');
+    renderActivePosterPreview();
+  });
   document.getElementById('btnCloseExportModal')?.addEventListener('click', () => {
     document.getElementById('exportPosterModal')?.classList.add('hidden');
   });
   document.getElementById('btnTemplateReceipt')?.addEventListener('click', () => { activePosterTemplate = 'receipt'; renderActivePosterPreview(); });
+  document.getElementById('btnTemplateStock')?.addEventListener('click', () => { activePosterTemplate = 'stock'; renderActivePosterPreview(); });
   document.getElementById('btnTemplatePersona')?.addEventListener('click', () => { activePosterTemplate = 'persona'; renderActivePosterPreview(); });
   document.getElementById('btnTemplateReview')?.addEventListener('click', () => { activePosterTemplate = 'review'; renderActivePosterPreview(); });
   document.getElementById('btnTemplateMagazine')?.addEventListener('click', () => { activePosterTemplate = 'magazine'; renderActivePosterPreview(); });
