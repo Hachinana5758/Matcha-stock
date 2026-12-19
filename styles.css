@@ -254,7 +254,8 @@ html.dark .input-clean,
 }
 
 .rate-chip.active,
-.cup-chip.active {
+.cup-chip.active,
+.currency-pill-btn.active {
   background-color: var(--matcha-deep);
   border-color: var(--matcha-deep);
   color: #FFFFFF;

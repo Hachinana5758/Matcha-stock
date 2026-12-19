@@ -308,4 +308,13 @@ test('Bilingual i18n (TH / EN): translates static labels, dynamic units & restor
   assert.equal(I18N.translateText('เปิด 1/2', 'en'), 'Open 1/2');
 });
 
+test('Multi-Currency Engine: converts THB <-> JPY/USD & formats symbols cleanly', () => {
+  const fx = { currency: 'THB', thbPer100Jpy: 22.5, thbPerUsd: 34.5 };
+  assert.equal(E.formatMoney(52.44, fx, 2), '฿52.44');
+  assert.equal(E.convertCurrencyToThb(2000, 'JPY', fx), 450);
+  assert.equal(E.convertCurrencyToThb(10, 'USD', fx), 345);
+  assert.equal(E.formatMoney(450, { ...fx, currency: 'JPY' }, 2), '¥2,000');
+  assert.equal(E.formatMoney(345, { ...fx, currency: 'USD' }, 2), '$10.00');
+});
+
 console.log(`\n📊 Summary: ${passed} passed, 0 failed\n`);

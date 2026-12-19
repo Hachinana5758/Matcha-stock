@@ -13,6 +13,10 @@
   const DEFAULT_SETTINGS = {
     profileName: 'EVE MATCHA',
     lang: 'th',
+    currency: 'THB',
+    thbPer100Jpy: 22.5,
+    thbPerUsd: 34.5,
+    timerSound: true,
     isDemoMode: false,
     gramsPerCup: 4,
     reorderThresholdG: 200,
@@ -213,6 +217,33 @@
 
   function fmt(n, d = 2) {
     return E.safeNum(n, 0).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+  }
+
+  function fmtMoney(thb, d = 2) {
+    return E.formatMoney(thb, state?.settings || DEFAULT_SETTINGS, d);
+  }
+
+  function syncCurrencyUI() {
+    const cur = (state?.settings?.currency || 'THB').toUpperCase();
+    document.querySelectorAll('[data-currency-btn]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.currencyBtn === cur);
+    });
+  }
+
+  function setCurrency(code, { announce = true } = {}) {
+    const next = ['THB', 'JPY', 'USD'].includes(String(code).toUpperCase()) ? String(code).toUpperCase() : 'THB';
+    state.settings.currency = next;
+    saveState();
+    syncCurrencyUI();
+    renderTab(activeTab);
+    const posterModal = document.getElementById('exportPosterModal');
+    if (posterModal && !posterModal.classList.contains('hidden')) {
+      renderActivePosterPreview();
+    }
+    if (announce) {
+      const meta = E.getCurrencyMeta(next);
+      showToast(tr(`เปลี่ยนสกุลเงินแสดงผลเป็น ${meta.symbol} ${meta.code} แล้ว`, `Display currency switched to ${meta.symbol} ${meta.code}`));
+    }
   }
 
   let currentLang = (() => {
@@ -448,14 +479,14 @@
     setT('kpiBrandCount', `จาก ${m.brandCount} แบรนด์`);
     setT('kpiEstCups', `${fmt(m.estCups, 1)} แก้ว`);
     setT('kpiGramsPerCupNote', `สูตร ${state.settings.gramsPerCup} g / แก้ว`);
-    setT('kpiTotalValue', `฿${fmt(m.totalPaid, 2)}`);
+    setT('kpiTotalValue', `${fmtMoney(m.totalPaid, 2)}`);
     setT('kpiBrewedCount', `บันทึกชงแล้ว ${state.brewLogs.length} แก้ว`);
-    setT('kpiAvgPerGram', `฿${fmt(m.avgPerGram, 2)}/g`);
-    setT('kpiCost4g', `ผง ${state.settings.gramsPerCup} g = ฿${fmt(m.usuchaCost, 2)}`);
-    setT('costUsucha', `฿${fmt(m.usuchaCost, 2)}`);
-    setT('costLatte', `฿${fmt(m.latteCost, 2)}`);
-    setT('costCoconut', `฿${fmt(m.coconutCost, 2)}`);
-    setT('costCafeSavings', `฿${m.saveMin} – ฿${m.saveMax} / แก้ว`);
+    setT('kpiAvgPerGram', `${fmtMoney(m.avgPerGram, 2)}/g`);
+    setT('kpiCost4g', `ผง ${state.settings.gramsPerCup} g = ${fmtMoney(m.usuchaCost, 2)}`);
+    setT('costUsucha', `${fmtMoney(m.usuchaCost, 2)}`);
+    setT('costLatte', `${fmtMoney(m.latteCost, 2)}`);
+    setT('costCoconut', `${fmtMoney(m.coconutCost, 2)}`);
+    setT('costCafeSavings', `${fmtMoney(m.saveMin, 0)} – ${fmtMoney(m.saveMax, 0)} / แก้ว`);
     const runway = E.calcStockRunwayMonths(m.estCups, state.settings.cupsPerDay);
     setT('runwayRateLabel', `ระยะเวลาดื่ม (${runway.cupsPerDay} แก้ว/วัน)`);
     setT('estMonths1Cup', `~${fmt(runway.months, 1)} เดือน`);
@@ -465,20 +496,20 @@
       btn.classList.toggle('active', Number(btn.dataset.cupsRate) === Number(runway.cupsPerDay));
     });
     setT('donutCenterGrams', `${fmt(m.totalGrams, 0)} g`);
-    setT('brandCostAvgPill', `เฉลี่ย ฿${fmt(m.avgPerGram, 2)}/g`);
+    setT('brandCostAvgPill', `เฉลี่ย ${fmtMoney(m.avgPerGram, 2)}/g`);
 
     const savedTotal = state.brewLogs.reduce(
       (s, log) => s + Math.max(0, state.settings.cafeAvgThb - E.safeNum(log.costThb, m.latteCost)),
       0
     );
-    setT('totalSavedMoney', `฿${fmt(savedTotal, 0)}`);
+    setT('totalSavedMoney', `${fmtMoney(savedTotal, 0)}`);
 
     // Brew Streak & 30-Day Ritual Heatmap
     const streak = E.calcBrewStreak(state.brewLogs, now);
     const heatmap = E.buildLast30DaysHeatmap(state.brewLogs, now);
     setT('heroStatOpened', `${m.openCount} / ${state.settings.maxOpenTins}`);
     setT('heroStatStreak', `${streak.currentStreak} วัน`);
-    setT('heroStatSaved', `฿${fmt(savedTotal, 0)}`);
+    setT('heroStatSaved', `${fmtMoney(savedTotal, 0)}`);
     setT('streakCurrentNum', String(streak.currentStreak));
     setT('streakLongestNum', String(streak.longestStreak));
 
@@ -690,7 +721,7 @@
             tooltip: {
               callbacks: {
                 title: (items) => ranked[items[0].dataIndex]?.fullName || '',
-                label: (ctx) => `฿${fmt(ctx.raw, 2)} / g (${ranked[ctx.dataIndex]?.tier || ''})`
+                label: (ctx) => `${fmtMoney(ctx.raw, 2)} / g (${ranked[ctx.dataIndex]?.tier || ''})`
               }
             }
           },
@@ -757,8 +788,8 @@
             tooltip: {
               callbacks: {
                 label: (ctx) => tr(
-                  `${ctx.raw} แก้ว • ประหยัด ~฿${fmt(monthSavings[ctx.dataIndex] || 0, 0)}`,
-                  `${ctx.raw} cups • Saved ~฿${fmt(monthSavings[ctx.dataIndex] || 0, 0)}`
+                  `${ctx.raw} แก้ว • ประหยัด ~${fmtMoney(monthSavings[ctx.dataIndex] || 0, 0)}`,
+                  `${ctx.raw} cups • Saved ~${fmtMoney(monthSavings[ctx.dataIndex] || 0, 0)}`
                 )
               }
             }
@@ -784,7 +815,7 @@
     setT('monthlyRecapMonthLabel', `เดือน ${THAI_MONTHS[now.getMonth()]} ${now.getFullYear() + 543}`);
     setT('monthlyRecapCups', `${recap.cups} แก้ว`);
     setT('monthlyRecapGrams', `${fmt(recap.grams, 1)} g`);
-    setT('monthlyRecapSaved', `฿${fmt(recap.savedThb, 0)}`);
+    setT('monthlyRecapSaved', `${fmtMoney(recap.savedThb, 0)}`);
 
     const deltaEl = document.getElementById('monthlyRecapDeltaBadge');
     if (deltaEl) {
@@ -829,7 +860,7 @@
     const emptyCnt = state.inventory.filter((x) => x.grams <= 0 || x.status === 'empty').length;
 
     setT('invStatInGrams', `${fmt(mAll.totalInitialGrams, 0)} g`);
-    setT('invStatInMeta', `${mAll.brandCount} แบรนด์ • ฿${fmt(mAll.totalPaid, 0)}`);
+    setT('invStatInMeta', `${mAll.brandCount} แบรนด์ • ${fmtMoney(mAll.totalPaid, 0)}`);
     setT('invStatBrewedGrams', `${fmt(mAll.totalBrewedGrams, 0)} g`);
     setT('invStatBrewedMeta', `${state.brewLogs.length} แก้ว • ${fmt(usedPct, 1)}% ของคลัง`);
     setT('invStatRemGrams', `${fmt(mAll.totalGrams, 0)} g`);
@@ -914,15 +945,15 @@
                     </div>
                   </div>
                   <div class="text-right shrink-0">
-                    <div class="text-sm font-extrabold font-mono-num">฿${fmt(pg, 2)}/g</div>
-                    <div class="text-[11px] font-mono-num" style="color: var(--text-secondary);">${gCup}g = ฿${fmt(costCup, 2)}</div>
+                    <div class="text-sm font-extrabold font-mono-num">${fmtMoney(pg, 2)}/g</div>
+                    <div class="text-[11px] font-mono-num" style="color: var(--text-secondary);">${gCup}g = ${fmtMoney(costCup, 2)}</div>
                   </div>
                 </div>
 
                 <div class="space-y-1">
                   <div class="flex flex-wrap justify-between gap-1 text-[11px] font-mono-num">
                     <span>รับเข้า <strong>${fmt(m.initialGrams, 0)}g</strong> • ชงไป <strong class="text-amber-700 dark:text-amber-400">${fmt(Math.max(0, m.initialGrams - m.grams), 0)}g</strong> • เหลือ <strong class="text-emerald-700 dark:text-emerald-400">${fmt(m.grams, 0)}g</strong></span>
-                    <span>฿${fmt(m.paidThb, 2)}</span>
+                    <span>${fmtMoney(m.paidThb, 2)}</span>
                   </div>
                   <div class="h-2 rounded-full overflow-hidden" style="background-color: var(--bg-subtle);">
                     <div class="h-full rounded-full" style="width:${pctRem}%; background-color:#2F5D46;"></div>
@@ -985,7 +1016,7 @@
               <span class="font-bold" style="color: var(--text-secondary);">ชงบ่อยสุด:</span>
               ${topBrands.map(([name, cnt]) => `<span class="px-2 py-0.5 rounded-full badge-emerald font-bold">${esc(name)} (${cnt})</span>`).join('')}
             </div>
-            <span class="font-mono-num font-bold" style="color: var(--text-secondary);">ต้นทุนเฉลี่ยจริง ฿${fmt(avgCost, 2)}/แก้ว</span>
+            <span class="font-mono-num font-bold" style="color: var(--text-secondary);">ต้นทุนเฉลี่ยจริง ${fmtMoney(avgCost, 2)}/แก้ว</span>
           </div>
         `;
       } else {
@@ -1013,7 +1044,7 @@
             <div class="flex items-center justify-between gap-2 rounded-xl px-3 py-2" style="background-color: var(--bg-subtle);">
               <div class="min-w-0">
                 <span class="font-bold">🍵 ${esc(log.matchaName)}</span>
-                <span class="text-[11px] ml-1.5" style="color: var(--text-secondary);">${esc(log.drinkName || 'Matcha')} • ${esc(formatThaiDate(log.date))} • ฿${fmt(log.costThb, 2)}</span>
+                <span class="text-[11px] ml-1.5" style="color: var(--text-secondary);">${esc(log.drinkName || 'Matcha')} • ${esc(formatThaiDate(log.date))} • ${fmtMoney(log.costThb, 2)}</span>
               </div>
               <div class="flex items-center gap-2 shrink-0">
                 <span class="font-mono-num font-extrabold text-rose-600 dark:text-rose-400">-${fmt(log.gramsUsed, 1)} g</span>
@@ -1129,7 +1160,7 @@
       <div class="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">แนะนำแก้วนี้เลย • ${esc(drinkName)}</div>
       <div class="text-base font-extrabold">${esc(pick.name)}</div>
       <div class="text-[11px]" style="color: var(--text-secondary);">${esc(reason)}</div>
-      <div class="text-xs font-mono-num" style="color: var(--text-secondary);">${esc(pick.tier)} • ${esc(pick.origin)} • คงเหลือ ${fmt(pick.grams, 0)} g • ต้นทุนแก้วนี้ ~฿${fmt(costCup, 2)}</div>
+      <div class="text-xs font-mono-num" style="color: var(--text-secondary);">${esc(pick.tier)} • ${esc(pick.origin)} • คงเหลือ ${fmt(pick.grams, 0)} g • ต้นทุนแก้วนี้ ~${fmtMoney(costCup, 2)}</div>
       <button type="button" id="btnBrewMoodPick" data-id="${esc(pick.id)}" data-dname="${esc(drinkName)}" data-dtype="${esc(drinkType)}" class="mt-2 px-4 py-2 rounded-xl matcha-gradient text-white text-xs font-bold">
         🍵 บันทึกชงแก้วนี้ (-${state.settings.gramsPerCup} g)
       </button>
@@ -1148,12 +1179,12 @@
     }, m.avgPerGram, state.settings);
 
     const setT = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
-    setT('dealNetPrice', `฿${fmt(res.netPrice, 2)}`);
-    setT('dealPerGram', `฿${fmt(res.perGram, 2)}/g`);
-    setT('dealVsPortfolio', `${res.diffVsAvg > 0 ? '+' : ''}฿${fmt(res.diffVsAvg, 2)}/g`);
-    setT('dealUsucha', `฿${fmt(res.usucha, 2)}`);
-    setT('dealLatte', `฿${fmt(res.latte, 2)}`);
-    setT('dealCoconut', `฿${fmt(res.coconut, 2)}`);
+    setT('dealNetPrice', `${fmtMoney(res.netPrice, 2)}`);
+    setT('dealPerGram', `${fmtMoney(res.perGram, 2)}/g`);
+    setT('dealVsPortfolio', `${res.diffVsAvg > 0 ? '+' : ''}${fmtMoney(res.diffVsAvg, 2)}/g`);
+    setT('dealUsucha', `${fmtMoney(res.usucha, 2)}`);
+    setT('dealLatte', `${fmtMoney(res.latte, 2)}`);
+    setT('dealCoconut', `${fmtMoney(res.coconut, 2)}`);
     const badge = document.getElementById('dealVerdictBadge');
     if (badge) {
       badge.textContent = res.verdict;
@@ -1386,10 +1417,10 @@
     const diff = perG > 0 ? perG - m.avgPerGram : 0;
 
     const perGEl = cardEl.querySelector('[data-wl-perg-label]');
-    if (perGEl) perGEl.textContent = perG > 0 ? `฿${fmt(perG, 2)}/g` : 'ยังไม่ใส่ราคา';
+    if (perGEl) perGEl.textContent = perG > 0 ? `${fmtMoney(perG, 2)}/g` : 'ยังไม่ใส่ราคา';
     const diffEl = cardEl.querySelector('[data-wl-diff-label]');
     if (diffEl) {
-      diffEl.textContent = `${grams} g${perG > 0 ? ` • ${diff <= 0 ? 'ถูกกว่า' : 'สูงกว่า'}พอร์ต ${diff > 0 ? '+' : ''}฿${fmt(diff, 2)}/g` : ''}`;
+      diffEl.textContent = `${grams} g${perG > 0 ? ` • ${diff <= 0 ? 'ถูกกว่า' : 'สูงกว่า'}พอร์ต ${diff > 0 ? '+' : ''}${fmtMoney(diff, 2)}/g` : ''}`;
     }
   }
 
@@ -1422,7 +1453,7 @@
                     </div>
                   </div>
                   <span data-wl-perg-label class="text-xs font-mono-num font-extrabold text-emerald-700 dark:text-emerald-400 shrink-0">
-                    ${perG > 0 ? `฿${fmt(perG, 2)}/g` : 'ยังไม่ใส่ราคา'}
+                    ${perG > 0 ? `${fmtMoney(perG, 2)}/g` : 'ยังไม่ใส่ราคา'}
                   </span>
                 </div>
 
@@ -1461,7 +1492,7 @@
                 <div class="rounded-xl p-2.5 text-[11px] space-y-1" style="background-color: var(--bg-subtle);">
                   <div class="flex flex-wrap items-center justify-between gap-1">
                     ${picked ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${tierBadgeClass(picked.tier)}">${esc(picked.tier)}</span>` : '<span class="text-[10px] font-bold" style="color: var(--text-secondary);">เทียบพอร์ต</span>'}
-                    <span data-wl-diff-label class="font-mono-num font-bold">${grams} g${perG > 0 ? ` • ${diff <= 0 ? 'ถูกกว่า' : 'สูงกว่า'}พอร์ต ${diff > 0 ? '+' : ''}฿${fmt(diff, 2)}/g` : ''}</span>
+                    <span data-wl-diff-label class="font-mono-num font-bold">${grams} g${perG > 0 ? ` • ${diff <= 0 ? 'ถูกกว่า' : 'สูงกว่า'}พอร์ต ${diff > 0 ? '+' : ''}${fmtMoney(diff, 2)}/g` : ''}</span>
                   </div>
                   ${picked ? `<div style="color: var(--text-secondary);">${esc(picked.profile)}</div>` : ''}
                 </div>
@@ -1501,6 +1532,12 @@
     if (maxOpenEl) maxOpenEl.value = state.settings.maxOpenTins || 2;
     const cupsDayEl = document.getElementById('cfgCupsPerDay');
     if (cupsDayEl) cupsDayEl.value = state.settings.cupsPerDay || 1;
+    const curEl = document.getElementById('cfgCurrency');
+    if (curEl) curEl.value = state.settings.currency || 'THB';
+    const jpyEl = document.getElementById('cfgThbPer100Jpy');
+    if (jpyEl) jpyEl.value = state.settings.thbPer100Jpy || 22.5;
+    const usdEl = document.getElementById('cfgThbPerUsd');
+    if (usdEl) usdEl.value = state.settings.thbPerUsd || 34.5;
 
     const byChan = {};
     const byOrigin = {};
@@ -1520,7 +1557,7 @@
     document.getElementById('channelAnalyticsBox').innerHTML = Object.entries(byChan).map(([ch, d]) => `
       <div class="flex items-center justify-between rounded-xl px-3 py-2" style="background-color: var(--bg-subtle);">
         <span class="font-bold">${esc(ch)} (${d.count} รายการ • ${fmt(d.grams, 0)}g)</span>
-        <span class="font-mono-num font-extrabold">฿${fmt(d.grams > 0 ? d.paid / d.grams : 0, 2)}/g</span>
+        <span class="font-mono-num font-extrabold">${fmtMoney(d.grams > 0 ? d.paid / d.grams : 0, 2)}/g</span>
       </div>
     `).join('');
 
@@ -1714,7 +1751,7 @@
     if (!options.silentToast && createdIds.length) {
       const cupLabel = createdIds.length > 1 ? ` ${createdIds.length} แก้ว` : '';
       showToast(
-        `บันทึกชง ${item.name}${cupLabel} (-${fmt(totalUsed, 1)}g • ฿${fmt(totalCost, 2)}) คงเหลือ ${fmt(item.grams, 0)}g`,
+        `บันทึกชง ${item.name}${cupLabel} (-${fmt(totalUsed, 1)}g • ${fmtMoney(totalCost, 2)}) คงเหลือ ${fmt(item.grams, 0)}g`,
         'emerald',
         { actionLabel: 'เลิกทำ', onAction: () => undoBrewLogs(createdIds) }
       );
@@ -1758,8 +1795,8 @@
     const rem = E.deductBrewGrams(item.grams, totalUsed);
     const saved = Math.max(0, state.settings.cafeAvgThb * cups - cupCost);
     box.innerHTML = `
-      <span>รวม ${cups} แก้ว (${fmt(totalUsed, 1)}g): <strong>฿${fmt(cupCost, 2)}</strong></span>
-      <span>ประหยัด ~<strong>฿${fmt(saved, 0)}</strong></span>
+      <span>รวม ${cups} แก้ว (${fmt(totalUsed, 1)}g): <strong>${fmtMoney(cupCost, 2)}</strong></span>
+      <span>ประหยัด ~<strong>${fmtMoney(saved, 0)}</strong></span>
       <span>คงเหลือ: <strong>${fmt(rem, 1)}g</strong></span>
     `;
   }
@@ -1819,7 +1856,7 @@
               <div class="min-w-0">
                 <div class="font-bold truncate">แก้วที่ ${idx + 1}: ${esc(log.matchaName)}</div>
                 <div class="text-[11px]" style="color: var(--text-secondary);">
-                  ${esc(log.drinkName || 'Matcha')} • ${fmt(log.gramsUsed, 1)}g • ฿${fmt(log.costThb, 2)}${log.noStockDeduct ? ' • ไม่ตัดสต็อก' : ''}
+                  ${esc(log.drinkName || 'Matcha')} • ${fmt(log.gramsUsed, 1)}g • ${fmtMoney(log.costThb, 2)}${log.noStockDeduct ? ' • ไม่ตัดสต็อก' : ''}
                 </div>
               </div>
               <div class="flex items-center gap-1 shrink-0">
@@ -2111,17 +2148,33 @@
   document.getElementById('bbfQueueGrid')?.addEventListener('click', handleInventoryClick);
 
   // Add/Edit Matcha Modal
+  function getMatchaModalPaidThb() {
+    const raw = Math.max(0, E.safeNum(document.getElementById('mPaid')?.value, 0));
+    const cur = document.getElementById('mPaidCurrency')?.value || 'THB';
+    return E.convertCurrencyToThb(raw, cur, state.settings);
+  }
+
   function updateMatchaPreview() {
     const initG = Math.max(0, E.safeNum(document.getElementById('mInitialGrams')?.value, 0));
     const remG = Math.max(0, E.safeNum(document.getElementById('mGrams')?.value, 0));
     const baseG = initG > 0 ? initG : remG;
-    const p = Math.max(0, E.safeNum(document.getElementById('mPaid')?.value, 0));
+    const p = getMatchaModalPaidThb();
+    const cur = document.getElementById('mPaidCurrency')?.value || 'THB';
+    const fxHint = document.getElementById('mPaidFxHint');
+    if (fxHint) {
+      if (cur === 'THB') {
+        fxHint.classList.add('hidden');
+      } else {
+        fxHint.textContent = `≈ ฿${fmt(p, 2)} THB`;
+        fxHint.classList.remove('hidden');
+      }
+    }
     const pg = baseG > 0 ? p / baseG : 0;
     const cup = pg * state.settings.gramsPerCup;
     document.getElementById('mLivePreview').innerHTML = `
-      <span>฿${fmt(pg, 2)}/g</span>
-      <span>${state.settings.gramsPerCup}g: ฿${fmt(cup, 2)}</span>
-      <span>Latte: ฿${fmt(cup + state.settings.milkCostThb, 2)}</span>
+      <span>${fmtMoney(pg, 2)}/g</span>
+      <span>${state.settings.gramsPerCup}g: ${fmtMoney(cup, 2)}</span>
+      <span>Latte: ${fmtMoney(cup + state.settings.milkCostThb, 2)}</span>
     `;
   }
 
@@ -2132,6 +2185,7 @@
     document.getElementById('mName').value = item?.name || '';
     document.getElementById('mInitialGrams').value = item ? item.initialGrams : 40;
     document.getElementById('mGrams').value = item ? item.grams : 40;
+    if (document.getElementById('mPaidCurrency')) document.getElementById('mPaidCurrency').value = 'THB';
     document.getElementById('mPaid').value = item ? item.paidThb : 400;
     document.getElementById('mTier').value = item?.tier || 'Mid-Premium';
     document.getElementById('mOrigin').value = item?.origin || 'Yame';
@@ -2162,6 +2216,7 @@
     updateMatchaPreview();
   });
   document.getElementById('mPaid')?.addEventListener('input', updateMatchaPreview);
+  document.getElementById('mPaidCurrency')?.addEventListener('change', updateMatchaPreview);
 
   document.getElementById('btnSaveMatcha')?.addEventListener('click', () => {
     const name = document.getElementById('mName').value.trim();
@@ -2170,7 +2225,7 @@
     const grams = Math.max(0, E.safeNum(document.getElementById('mGrams').value, 0));
     const rawInit = Math.max(0, E.safeNum(document.getElementById('mInitialGrams').value, grams));
     const initialGrams = Math.max(grams, rawInit);
-    const paidThb = Math.max(0, E.safeNum(document.getElementById('mPaid').value, 0));
+    const paidThb = getMatchaModalPaidThb();
     const nextStatus = grams <= 0 ? 'empty' : document.getElementById('mStatus').value;
 
     const payload = {
@@ -2365,25 +2420,53 @@
     } catch (e) {}
   }
 
-  function playChime() {
+  function syncTimerSoundUI() {
+    const btn = document.getElementById('btnToggleTimerSound');
+    if (!btn) return;
+    const on = state.settings.timerSound !== false;
+    btn.textContent = on ? tr('🔔 เสียงเตือน', '🔔 Bell On') : tr('🔇 ปิดเสียง', '🔇 Muted');
+    btn.classList.toggle('opacity-60', !on);
+  }
+
+  function playChime({ force = false } = {}) {
+    if (!force && state.settings.timerSound === false) return;
     try {
       unlockAudio();
       const ctx = sharedAudioCtx || new (window.AudioContext || window.webkitAudioContext)();
       const now = ctx.currentTime;
-      [528, 660].forEach((freq, i) => {
+      // Soft Japanese Orin tea-bell chime (warm fundamental + crystalline fifth harmonic)
+      const partials = [
+        { freq: 587.33, delay: 0, peak: 0.14, dur: 1.35 },    // D5 warm body
+        { freq: 880.00, delay: 0.02, peak: 0.09, dur: 1.15 }, // A5 gentle shimmer
+        { freq: 1174.66, delay: 0.18, peak: 0.08, dur: 1.45 } // D6 resonant tail
+      ];
+      partials.forEach((p) => {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
         osc.type = 'sine';
-        osc.frequency.setValueAtTime(freq, now + i * 0.14);
-        gain.gain.setValueAtTime(0.16, now + i * 0.14);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.14 + 0.75);
+        osc.frequency.setValueAtTime(p.freq, now + p.delay);
+        gain.gain.setValueAtTime(0.0001, now + p.delay);
+        gain.gain.linearRampToValueAtTime(p.peak, now + p.delay + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0005, now + p.delay + p.dur);
         osc.connect(gain);
         gain.connect(ctx.destination);
-        osc.start(now + i * 0.14);
-        osc.stop(now + i * 0.14 + 0.75);
+        osc.start(now + p.delay);
+        osc.stop(now + p.delay + p.dur + 0.05);
       });
     } catch (e) {}
   }
+
+  document.getElementById('btnToggleTimerSound')?.addEventListener('click', () => {
+    state.settings.timerSound = state.settings.timerSound === false;
+    saveState();
+    syncTimerSoundUI();
+    if (state.settings.timerSound) {
+      playChime({ force: true });
+      showToast(tr('เปิดเสียงกระดิ่งตีชาแล้ว 🔔', 'Tea bell chime enabled 🔔'));
+    } else {
+      showToast(tr('ปิดเสียงแจ้งเตือนตีชาแล้ว 🔇', 'Tea bell chime muted 🔇'), 'amber');
+    }
+  });
 
   function stopTimerInterval() {
     if (timerInterval) {
@@ -2465,7 +2548,7 @@
     }));
     saveState();
     renderTab(activeTab);
-    showToast(`เพิ่ม "${name}" (${res.totalGrams}g • ฿${fmt(res.netPrice, 2)}) เข้าช่องฟรีซแล้ว!`);
+    showToast(`เพิ่ม "${name}" (${res.totalGrams}g • ${fmtMoney(res.netPrice, 2)}) เข้าช่องฟรีซแล้ว!`);
   });
 
   // Tasting Interactions
@@ -2518,7 +2601,12 @@
     state.settings.cutoffHour = Math.max(8, Math.min(22, E.safeNum(document.getElementById('cfgCutoffHour').value, 15)));
     state.settings.maxOpenTins = Math.max(1, Math.min(10, Math.round(E.safeNum(document.getElementById('cfgMaxOpenTins')?.value, 2))));
     state.settings.cupsPerDay = Math.max(0.5, Math.min(6, E.safeNum(document.getElementById('cfgCupsPerDay')?.value, 1)));
+    const curSel = document.getElementById('cfgCurrency')?.value;
+    if (curSel) state.settings.currency = curSel;
+    state.settings.thbPer100Jpy = Math.max(1, E.safeNum(document.getElementById('cfgThbPer100Jpy')?.value, 22.5));
+    state.settings.thbPerUsd = Math.max(1, E.safeNum(document.getElementById('cfgThbPerUsd')?.value, 34.5));
     saveState();
+    syncCurrencyUI();
     renderTab(activeTab);
     showToast('อัปเดตสูตรคำนวณต้นทุนทั้งแอปเรียบร้อยแล้ว');
   });
@@ -2785,7 +2873,7 @@
       state.wishlist = state.wishlist.filter((x) => x.id !== w.id);
       saveState();
       renderTab(activeTab);
-      showToast(`ย้าย "${fullName}" (${grams}g • ฿${fmt(paid, 0)}) เข้าช่องฟรีซเรียบร้อยแล้ว!`);
+      showToast(`ย้าย "${fullName}" (${grams}g • ${fmtMoney(paid, 0)}) เข้าช่องฟรีซเรียบร้อยแล้ว!`);
     }
   });
 
@@ -3133,21 +3221,27 @@
   });
 
   // ==================== RESTOCK LOT & PRICE HISTORY MODAL ====================
+  function getRestockPaidThb() {
+    const raw = Math.max(0, E.safeNum(document.getElementById('rsAddPaid')?.value, 0));
+    const cur = document.getElementById('rsPaidCurrency')?.value || 'THB';
+    return E.convertCurrencyToThb(raw, cur, state.settings);
+  }
+
   function updateRestockCompare() {
     const id = document.getElementById('restockMatchaId')?.value;
     const item = state.inventory.find((m) => m.id === id);
     const box = document.getElementById('rsLiveCompare');
     if (!item || !box) return;
     const addG = Math.max(0, E.safeNum(document.getElementById('rsAddGrams')?.value, 0));
-    const addP = Math.max(0, E.safeNum(document.getElementById('rsAddPaid')?.value, 0));
+    const addP = getRestockPaidThb();
     const prevPg = item.initialGrams > 0 ? item.paidThb / item.initialGrams : 0;
     const lotPg = addG > 0 ? addP / addG : 0;
     const diff = lotPg - prevPg;
     const newPg = (item.initialGrams + addG) > 0 ? (item.paidThb + addP) / (item.initialGrams + addG) : 0;
-    const verdict = addG <= 0 ? 'กรอกน้ำหนักที่ซื้อเพิ่ม' : (diff <= -0.1 ? `🟢 รอบนี้ถูกกว่าเดิม ${fmt(diff, 2)} ฿/g` : (diff >= 0.1 ? `🟡 รอบนี้แพงกว่าเดิม +${fmt(diff, 2)} ฿/g` : '⚪ ราคาเท่าเดิม'));
+    const verdict = addG <= 0 ? 'กรอกน้ำหนักที่ซื้อเพิ่ม' : (diff <= -0.1 ? `🟢 รอบนี้ถูกกว่าเดิม ${fmtMoney(diff, 2)}/g` : (diff >= 0.1 ? `🟡 รอบนี้แพงกว่าเดิม +${fmtMoney(diff, 2)}/g` : '⚪ ราคาเท่าเดิม'));
     box.innerHTML = `
-      <div class="flex justify-between"><span>ล็อตใหม่: <strong>฿${fmt(lotPg, 2)}/g</strong></span><span>${verdict}</span></div>
-      <div class="flex justify-between" style="color: var(--text-secondary);"><span>ต้นทุนเฉลี่ยใหม่: <strong>฿${fmt(newPg, 2)}/g</strong></span><span>คงเหลือรวม: <strong>${fmt(item.grams + addG, 0)}g</strong></span></div>
+      <div class="flex justify-between"><span>ล็อตใหม่: <strong>${fmtMoney(lotPg, 2)}/g</strong></span><span>${verdict}</span></div>
+      <div class="flex justify-between" style="color: var(--text-secondary);"><span>ต้นทุนเฉลี่ยใหม่: <strong>${fmtMoney(newPg, 2)}/g</strong></span><span>คงเหลือรวม: <strong>${fmt(item.grams + addG, 0)}g</strong></span></div>
     `;
   }
 
@@ -3156,8 +3250,9 @@
     document.getElementById('restockMatchaId').value = item.id;
     document.getElementById('restockModalTitle').textContent = `📦 เติมสต็อก: ${item.name}`;
     const prevPg = item.initialGrams > 0 ? item.paidThb / item.initialGrams : 0;
-    document.getElementById('restockSubtitle').textContent = `คงเหลือปัจจุบัน ${fmt(item.grams, 0)}g • ต้นทุนเดิม ฿${fmt(prevPg, 2)}/g`;
+    document.getElementById('restockSubtitle').textContent = `คงเหลือปัจจุบัน ${fmt(item.grams, 0)}g • ต้นทุนเดิม ${fmtMoney(prevPg, 2)}/g`;
     document.getElementById('rsAddGrams').value = '40';
+    if (document.getElementById('rsPaidCurrency')) document.getElementById('rsPaidCurrency').value = 'THB';
     document.getElementById('rsAddPaid').value = String(Math.round(prevPg * 40) || 400);
     document.getElementById('rsChannel').value = item.channel || 'Shopee';
     document.getElementById('rsBbf').value = E.addMonthsLocalIsoDate(6);
@@ -3170,10 +3265,10 @@
     document.getElementById('rsHistoryList').innerHTML = hist.map((h) => `
       <div class="flex items-center justify-between gap-2 rounded-xl px-3 py-2" style="background-color: var(--bg-subtle);">
         <div class="min-w-0">
-          <div class="font-bold truncate">${esc(h.channel || 'Shopee')} • ${fmt(h.grams, 0)}g • ฿${fmt(h.paidThb, 2)}</div>
+          <div class="font-bold truncate">${esc(h.channel || 'Shopee')} • ${fmt(h.grams, 0)}g • ${fmtMoney(h.paidThb, 2)}</div>
           <div class="text-[10px]" style="color: var(--text-secondary);">${esc(formatThaiDate(h.date))}${h.note ? ` • ${esc(h.note)}` : ''}</div>
         </div>
-        <span class="font-mono-num font-extrabold shrink-0">฿${fmt(h.perGram, 2)}/g</span>
+        <span class="font-mono-num font-extrabold shrink-0">${fmtMoney(h.perGram, 2)}/g</span>
       </div>
     `).join('');
 
@@ -3186,12 +3281,13 @@
   ['rsAddGrams', 'rsAddPaid'].forEach((id) => {
     document.getElementById(id)?.addEventListener('input', updateRestockCompare);
   });
+  document.getElementById('rsPaidCurrency')?.addEventListener('change', updateRestockCompare);
   document.getElementById('btnConfirmRestock')?.addEventListener('click', () => {
     const id = document.getElementById('restockMatchaId').value;
     const idx = state.inventory.findIndex((m) => m.id === id);
     if (idx === -1) return;
     const addGrams = E.safeNum(document.getElementById('rsAddGrams').value, 0);
-    const addPaidThb = E.safeNum(document.getElementById('rsAddPaid').value, 0);
+    const addPaidThb = getRestockPaidThb();
     if (addGrams <= 0) { showToast('กรุณากรอกน้ำหนักกรัมที่ซื้อเพิ่ม', 'rose'); return; }
     const res = E.applyRestockLot(state.inventory[idx], {
       addGrams,
@@ -3205,7 +3301,7 @@
     saveState();
     document.getElementById('restockModal').classList.add('hidden');
     renderTab(activeTab);
-    showToast(`เติมสต็อก ${res.updatedItem.name} +${fmt(addGrams, 0)}g (เฉลี่ยใหม่ ฿${fmt(res.newPerGram, 2)}/g) แล้ว!`);
+    showToast(`เติมสต็อก ${res.updatedItem.name} +${fmt(addGrams, 0)}g (เฉลี่ยใหม่ ${fmtMoney(res.newPerGram, 2)}/g) แล้ว!`);
   });
 
   // ==================== PWA INSTALL GUIDE MODAL ====================
@@ -3429,15 +3525,15 @@
       ctx.fillText(val, rx + rw - 58, yPos);
     };
 
-    drawRow(`MATCHA POWDER (${cupGrams}g)`, `฿${fmt(powderOnly, 2)}`, ry + 506);
-    drawRow('MILK / MIXER & ICE', `฿${fmt(addonCost, 2)}`, ry + 562);
+    drawRow(`MATCHA POWDER (${cupGrams}g)`, `${fmtMoney(powderOnly, 2)}`, ry + 506);
+    drawRow('MILK / MIXER & ICE', `${fmtMoney(addonCost, 2)}`, ry + 562);
     drawRow('CAFFEINE / L-THEANINE', `${Math.round(cupGrams * 32)}mg / ${Math.round(cupGrams * 20)}mg`, ry + 618, false, '#2F5D46');
     drawRow('STASH REMAINING', `${fmt(m.totalGrams, 0)}g (${fmt(m.estCups, 0)} cups)`, ry + 674, false, '#526259');
 
     drawDash(ry + 720);
 
-    drawRow('HOME BREW TOTAL', `฿${fmt(cupCost, 2)}`, ry + 786, true, '#16241D');
-    drawRow('AVG CAFE PRICE', `฿${fmt(cafePrice, 2)}`, ry + 840, false, '#7A8780');
+    drawRow('HOME BREW TOTAL', `${fmtMoney(cupCost, 2)}`, ry + 786, true, '#16241D');
+    drawRow('AVG CAFE PRICE', `${fmtMoney(cafePrice, 2)}`, ry + 840, false, '#7A8780');
 
     // Green Highlight Savings Stamp Box
     drawRoundedRect(ctx, rx + 56, ry + 882, rw - 112, 118, 20);
@@ -3449,10 +3545,10 @@
     ctx.textAlign = 'center';
     ctx.fillStyle = '#14532D';
     ctx.font = '800 34px "Plus Jakarta Sans", "IBM Plex Sans Thai", sans-serif';
-    ctx.fillText(`YOU SAVED ฿${fmt(savedCup, 2)} THIS CUP ✨`, 540, ry + 936);
+    ctx.fillText(`YOU SAVED ${fmtMoney(savedCup, 2)} THIS CUP ✨`, 540, ry + 936);
     ctx.font = '600 22px "IBM Plex Sans Thai", sans-serif';
     ctx.fillText(
-      tr(`ชงเองฟินกว่า • ประหยัดกว่าคาเฟ่ ~฿${m.saveMin}–฿${m.saveMax}/แก้ว`, `Better than cafe • Save ~฿${m.saveMin}–฿${m.saveMax} per cup`),
+      tr(`ชงเองฟินกว่า • ประหยัดกว่าคาเฟ่ ~${fmtMoney(m.saveMin, 0)}–${fmtMoney(m.saveMax, 0)}/แก้ว`, `Better than cafe • Save ~${fmtMoney(m.saveMin, 0)}–${fmtMoney(m.saveMax, 0)} per cup`),
       540, ry + 976, rw - 130
     );
 
@@ -3633,12 +3729,12 @@
     ctx.fillStyle = '#12261C';
     ctx.font = '800 32px "JetBrains Mono", "IBM Plex Sans Thai", monospace';
     ctx.fillText(
-      tr(`${fmt(m.estCups, 0)} แก้วพร้อมชง  •  ฿${fmt(m.latteCost, 2)} / Latte`, `${fmt(m.estCups, 0)} Cups Ready  •  ฿${fmt(m.latteCost, 2)} / Latte`),
+      tr(`${fmt(m.estCups, 0)} แก้วพร้อมชง  •  ${fmtMoney(m.latteCost, 2)} / Latte`, `${fmt(m.estCups, 0)} Cups Ready  •  ${fmtMoney(m.latteCost, 2)} / Latte`),
       540, 1718, 880
     );
     ctx.font = '700 23px "IBM Plex Sans Thai", sans-serif';
     ctx.fillText(
-      tr(`ประหยัดกว่าคาเฟ่ ฿${m.saveMin}–฿${m.saveMax}/แก้ว  •  คลัง ${m.brandCount} แบรนด์ (${fmt(m.totalGrams, 0)}g)`, `Save ฿${m.saveMin}–฿${m.saveMax}/cup vs cafe  •  ${m.brandCount} Brands (${fmt(m.totalGrams, 0)}g)`),
+      tr(`ประหยัดกว่าคาเฟ่ ${fmtMoney(m.saveMin, 0)}–${fmtMoney(m.saveMax, 0)}/แก้ว  •  คลัง ${m.brandCount} แบรนด์ (${fmt(m.totalGrams, 0)}g)`, `Save ${fmtMoney(m.saveMin, 0)}–${fmtMoney(m.saveMax, 0)}/cup vs cafe  •  ${m.brandCount} Brands (${fmt(m.totalGrams, 0)}g)`),
       540, 1760, 880
     );
 
@@ -3704,8 +3800,8 @@
     const blocks = [
       ['TOTAL STASH', `${fmt(m.totalGrams, 0)}g`, `${m.brandCount} Brands`],
       ['READY CUPS', `${fmt(m.estCups, 0)}`, `${state.settings.gramsPerCup}g / cup`],
-      ['AVG COST', `฿${fmt(m.avgPerGram, 2)}`, 'per gram'],
-      ['HOME LATTE', `฿${fmt(m.latteCost, 0)}`, `Save ฿${m.saveMin}–${m.saveMax}`]
+      ['AVG COST', `${fmtMoney(m.avgPerGram, 2)}`, 'per gram'],
+      ['HOME LATTE', `${fmtMoney(m.latteCost, 0)}`, `Save ${fmtMoney(m.saveMin, 0)}–${fmtMoney(m.saveMax, 0)}`]
     ];
     blocks.forEach((b, i) => {
       const bx = 56 + i * 246;
@@ -3969,10 +4065,10 @@
     ctx.textAlign = 'center';
     ctx.fillStyle = '#12261C';
     ctx.font = '800 32px "JetBrains Mono", "IBM Plex Sans Thai", monospace';
-    ctx.fillText(`฿${fmt(pg, 2)} / g   •   Home Latte ฿${fmt(latteCost, 0)}`, 540, 1180, 920);
+    ctx.fillText(`${fmtMoney(pg, 2)} / g   •   Home Latte ${fmtMoney(latteCost, 0)}`, 540, 1180, 920);
     ctx.font = '700 23px "IBM Plex Sans Thai", sans-serif';
     ctx.fillText(
-      tr(`ประหยัดกว่าคาเฟ่ ~฿${fmt(cafeSave, 0)} / แก้ว   •   ${brandTitle}`, `Save ~฿${fmt(cafeSave, 0)} / cup vs cafe   •   ${brandTitle}`),
+      tr(`ประหยัดกว่าคาเฟ่ ~${fmtMoney(cafeSave, 0)} / แก้ว   •   ${brandTitle}`, `Save ~${fmtMoney(cafeSave, 0)} / cup vs cafe   •   ${brandTitle}`),
       540, 1222, 920
     );
 
@@ -4084,8 +4180,8 @@
             </div>
             <div class="text-[11px]" style="color: var(--text-secondary);">${esc(cmp.a.origin)} • ${esc(cmp.a.tier)} • ${esc(cmp.a.bestDrink)}</div>
             <div class="grid grid-cols-3 gap-1.5 pt-1 text-center font-mono-num">
-              <div class="rounded-xl p-2 surface-card"><div class="text-[9px]" style="color: var(--text-secondary);">฿/กรัม</div><div class="font-extrabold">฿${fmt(cmp.a.perGram, 2)}</div></div>
-              <div class="rounded-xl p-2 surface-card"><div class="text-[9px]" style="color: var(--text-secondary);">ลาเต้</div><div class="font-extrabold">฿${fmt(cmp.a.latteCost, 0)}</div></div>
+              <div class="rounded-xl p-2 surface-card"><div class="text-[9px]" style="color: var(--text-secondary);">฿/กรัม</div><div class="font-extrabold">${fmtMoney(cmp.a.perGram, 2)}</div></div>
+              <div class="rounded-xl p-2 surface-card"><div class="text-[9px]" style="color: var(--text-secondary);">ลาเต้</div><div class="font-extrabold">${fmtMoney(cmp.a.latteCost, 0)}</div></div>
               <div class="rounded-xl p-2 surface-card"><div class="text-[9px]" style="color: var(--text-secondary);">คะแนนชิม</div><div class="font-extrabold">${cmp.a.score !== null ? cmp.a.score.toFixed(1) + '★' : '—'}</div></div>
             </div>
           </div>
@@ -4096,8 +4192,8 @@
             </div>
             <div class="text-[11px]" style="color: var(--text-secondary);">${esc(cmp.b.origin)} • ${esc(cmp.b.tier)} • ${esc(cmp.b.bestDrink)}</div>
             <div class="grid grid-cols-3 gap-1.5 pt-1 text-center font-mono-num">
-              <div class="rounded-xl p-2 surface-card"><div class="text-[9px]" style="color: var(--text-secondary);">฿/กรัม</div><div class="font-extrabold">฿${fmt(cmp.b.perGram, 2)}</div></div>
-              <div class="rounded-xl p-2 surface-card"><div class="text-[9px]" style="color: var(--text-secondary);">ลาเต้</div><div class="font-extrabold">฿${fmt(cmp.b.latteCost, 0)}</div></div>
+              <div class="rounded-xl p-2 surface-card"><div class="text-[9px]" style="color: var(--text-secondary);">฿/กรัม</div><div class="font-extrabold">${fmtMoney(cmp.b.perGram, 2)}</div></div>
+              <div class="rounded-xl p-2 surface-card"><div class="text-[9px]" style="color: var(--text-secondary);">ลาเต้</div><div class="font-extrabold">${fmtMoney(cmp.b.latteCost, 0)}</div></div>
               <div class="rounded-xl p-2 surface-card"><div class="text-[9px]" style="color: var(--text-secondary);">คะแนนชิม</div><div class="font-extrabold">${cmp.b.score !== null ? cmp.b.score.toFixed(1) + '★' : '—'}</div></div>
             </div>
           </div>
@@ -4212,7 +4308,7 @@
           <div class="text-sm font-extrabold leading-tight truncate">${esc(item.name)}</div>
           <p class="text-[11px] leading-snug" style="color: var(--text-secondary);">${esc(picked.reason)}</p>
           <div class="text-[11px] font-mono-num font-bold text-emerald-700 dark:text-emerald-400 pt-0.5">
-            แนะนำ: ${esc(picked.suggestedDrink)} (${picked.suggestedGrams}g ≈ ฿${fmt(cupCost, 2)})
+            แนะนำ: ${esc(picked.suggestedDrink)} (${picked.suggestedGrams}g ≈ ${fmtMoney(cupCost, 2)})
           </div>
         </div>
       </div>
@@ -4247,6 +4343,11 @@
   });
   document.getElementById('btnWelcomeLangEn')?.addEventListener('click', () => {
     setLanguage('en', { announce: false });
+  });
+
+  // Multi-Currency Switcher (THB / JPY / USD)
+  document.querySelectorAll('[data-currency-btn]').forEach((btn) => {
+    btn.addEventListener('click', () => setCurrency(btn.dataset.currencyBtn || 'THB'));
   });
   document.getElementById('btnMoodBrewNow')?.addEventListener('click', () => {
     if (!lastPickedResult?.item) return;
@@ -4311,6 +4412,8 @@
 
   // Boot
   updateTimerUI();
+  syncTimerSoundUI();
+  syncCurrencyUI();
   renderTab(activeTab);
   hydratePhotosFromIndexedDb();
   if (isFirstVisit) {

@@ -1055,6 +1055,60 @@
     };
   }
 
+  const DEFAULT_FX = {
+    thbPer100Jpy: 22.5, // ¥100 ≈ ฿22.50
+    thbPerUsd: 34.5     // $1 ≈ ฿34.50
+  };
+
+  function getCurrencyMeta(code = 'THB') {
+    const c = String(code || 'THB').toUpperCase();
+    if (c === 'JPY') return { code: 'JPY', symbol: '¥', defaultDecimals: 0 };
+    if (c === 'USD') return { code: 'USD', symbol: '$', defaultDecimals: 2 };
+    return { code: 'THB', symbol: '฿', defaultDecimals: 2 };
+  }
+
+  function convertThbToCurrency(thbAmount, code = 'THB', settings = {}) {
+    const val = safeNum(thbAmount, 0);
+    const c = String(code || 'THB').toUpperCase();
+    if (c === 'JPY') {
+      const thbPer100 = Math.max(0.1, safeNum(settings?.thbPer100Jpy, DEFAULT_FX.thbPer100Jpy));
+      return (val / thbPer100) * 100;
+    }
+    if (c === 'USD') {
+      const thbPerUsd = Math.max(0.1, safeNum(settings?.thbPerUsd, DEFAULT_FX.thbPerUsd));
+      return val / thbPerUsd;
+    }
+    return val;
+  }
+
+  function convertCurrencyToThb(amount, fromCode = 'THB', settings = {}) {
+    const val = safeNum(amount, 0);
+    const c = String(fromCode || 'THB').toUpperCase();
+    if (c === 'JPY') {
+      const thbPer100 = Math.max(0.1, safeNum(settings?.thbPer100Jpy, DEFAULT_FX.thbPer100Jpy));
+      return Number(((val / 100) * thbPer100).toFixed(2));
+    }
+    if (c === 'USD') {
+      const thbPerUsd = Math.max(0.1, safeNum(settings?.thbPerUsd, DEFAULT_FX.thbPerUsd));
+      return Number((val * thbPerUsd).toFixed(2));
+    }
+    return Number(val.toFixed(2));
+  }
+
+  function formatMoney(thbAmount, settings = {}, decimals = null) {
+    const meta = getCurrencyMeta(settings?.currency || 'THB');
+    const converted = convertThbToCurrency(thbAmount, meta.code, settings);
+    const d = decimals === null
+      ? meta.defaultDecimals
+      : (meta.code === 'JPY' ? 0 : decimals);
+    const sign = converted < 0 ? '-' : '';
+    const absStr = Math.abs(converted).toLocaleString('en-US', {
+      minimumFractionDigits: d,
+      maximumFractionDigits: d
+    });
+    return `${sign}${meta.symbol}${absStr}`;
+  }
+
   const engine = {
     safeNum,
     escapeHtml,
@@ -1073,6 +1127,11 @@
     generateMatchaIcs,
     calcMonthlyRecap,
     calcMatchaAchievements,
+    DEFAULT_FX,
+    getCurrencyMeta,
+    convertThbToCurrency,
+    convertCurrencyToThb,
+    formatMoney,
     MATCHA_BRAND_CATALOG,
     searchMatchaCatalog,
     calcPortfolioMetrics,
