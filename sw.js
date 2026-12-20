@@ -1,4 +1,4 @@
-const CACHE_NAME = 'eve-matcha-master-v17';
+const CACHE_NAME = 'eve-matcha-master-v18';
 const CORE_ASSETS = [
   '/',
   '/index.html',
@@ -43,8 +43,8 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(event.request.url);
 
-  // Never cache Supabase or external REST API traffic
-  if (url.hostname.endsWith('.supabase.co') || url.pathname.includes('/rest/v1/')) {
+  // Never cache API routes or external REST traffic
+  if (url.pathname.startsWith('/api/') || url.hostname.endsWith('.supabase.co') || url.pathname.includes('/rest/v1/')) {
     return;
   }
 

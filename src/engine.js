@@ -1232,6 +1232,32 @@
     return '\uFEFF' + rows.join('\r\n') + '\r\n';
   }
 
+  function normalizeSyncCode(raw) {
+    return String(raw || '')
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9-]/g, '');
+  }
+
+  function isValidSyncCode(raw) {
+    const c = normalizeSyncCode(raw);
+    return c.length >= 10 && c.length <= 64;
+  }
+
+  function generateSyncCode(prefix = 'MATCHA', rng = Math.random) {
+    const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // unambiguous chars (no O/0/I/1)
+    const seg = () => {
+      let out = '';
+      for (let i = 0; i < 4; i++) {
+        const idx = Math.floor(Math.max(0, Math.min(0.999999, rng())) * alphabet.length);
+        out += alphabet[idx];
+      }
+      return out;
+    };
+    const cleanPrefix = normalizeSyncCode(prefix).replace(/-/g, '').slice(0, 6) || 'MATCHA';
+    return `${cleanPrefix}-${seg()}-${seg()}-${seg()}`;
+  }
+
   const engine = {
     safeNum,
     escapeHtml,
@@ -1253,6 +1279,9 @@
     buildStockStatsSummary,
     buildInventoryCsv,
     buildBrewLogsCsv,
+    normalizeSyncCode,
+    isValidSyncCode,
+    generateSyncCode,
     DEFAULT_FX,
     getCurrencyMeta,
     convertThbToCurrency,

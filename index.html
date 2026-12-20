@@ -79,8 +79,15 @@
         </nav>
       </div>
 
-      <!-- Sidebar Footer: Backup & Restore + Stock Summary -->
-      <div class="sidebar-footer-safe p-3 border-t space-y-2.5 shrink-0" style="border-color: var(--border-hairline); background-color: var(--bg-subtle);">
+      <!-- Sidebar Footer: Cloud Auto-Sync + Backup & Restore + Stock Summary -->
+      <div class="sidebar-footer-safe p-3 border-t space-y-2 shrink-0" style="border-color: var(--border-hairline); background-color: var(--bg-subtle);">
+        <button id="btnOpenAutoSync" type="button" class="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl surface-card text-[11px] font-bold hover:opacity-90 transition">
+          <span class="flex items-center gap-1.5 min-w-0">
+            <span id="sidebarSyncDot" class="w-2 h-2 rounded-full bg-slate-400 shrink-0"></span>
+            <span id="sidebarSyncLabel" class="truncate">☁️ ซิงค์ Mac • iPad • iPhone</span>
+          </span>
+          <span id="sidebarSyncMini" class="text-[10px] font-mono-num shrink-0" style="color: var(--text-secondary);">ปิดอยู่</span>
+        </button>
         <div class="grid grid-cols-2 gap-1.5">
           <button id="btnExportJson" type="button" class="relative flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl matcha-gradient text-white text-[11px] font-bold hover:opacity-95 transition">
             <i data-lucide="download" class="w-3.5 h-3.5 shrink-0"></i>
@@ -1725,6 +1732,75 @@ create policy "allow_room_sync" on public.eve_matcha_sync
         </button>
         <button id="btnMoodBrewNow" type="button" class="py-2.5 px-3 rounded-xl matcha-gradient text-white text-xs font-bold hover:opacity-95 transition">
           🍵 ชงแก้วนี้เลย!
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: BUILT-IN AUTO CLOUD SYNC (MAC • IPAD • IPHONE) ==================== -->
+  <div id="autoSyncModal" role="dialog" aria-modal="true" aria-labelledby="autoSyncTitle" class="modal-backdrop-safe fixed inset-0 z-50 hidden bg-black/60 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="surface-card rounded-3xl w-full max-w-md max-h-[88dvh] overflow-y-auto p-5 sm:p-6 space-y-4">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <h3 id="autoSyncTitle" class="text-base font-extrabold">☁️ ซิงค์ข้ามเครื่องอัตโนมัติ</h3>
+          <p class="text-xs mt-0.5" style="color: var(--text-secondary);">เชื่อม Mac • iPad • iPhone ตรงกันอัตโนมัติ ไม่ต้องสมัครบัญชี</p>
+        </div>
+        <button id="btnCloseAutoSync" type="button" class="p-1.5 rounded-lg hover:bg-black/5" aria-label="ปิด"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+
+      <div class="rounded-2xl p-3.5 flex items-center justify-between gap-2 text-xs" style="background-color: var(--bg-subtle);">
+        <span id="autoSyncStatusBadge" class="font-extrabold">⚪ ยังไม่ได้เปิดซิงค์</span>
+        <span id="autoSyncLastTime" class="text-[11px] font-mono-num" style="color: var(--text-secondary);">เฉพาะเครื่องนี้</span>
+      </div>
+
+      <!-- Setup Pane (when not yet connected) -->
+      <div id="autoSyncSetupPane" class="space-y-3.5 text-xs">
+        <div class="rounded-2xl p-4 space-y-2.5 border" style="border-color: var(--border-hairline); background-color: var(--matcha-soft);">
+          <div class="font-extrabold text-sm">1. เครื่องแรก (เช่น Mac หรือ iPhone หลัก)</div>
+          <p style="color: var(--text-secondary);">กดปุ่มเดียวเพื่อสร้างรหัสซิงค์ส่วนตัวและเก็บคลังขึ้น Cloud ส่วนตัว (ข้อมูลแยกห้อง 100%)</p>
+          <button id="btnAutoSyncCreate" type="button" class="w-full py-2.5 rounded-xl matcha-gradient text-white text-xs font-bold hover:opacity-95 transition">
+            ✨ เปิดซิงค์อัตโนมัติทันที (สร้างรหัสให้เลย)
+          </button>
+        </div>
+
+        <div class="rounded-2xl p-4 space-y-2.5 border" style="border-color: var(--border-hairline); background-color: var(--bg-subtle);">
+          <div class="font-extrabold text-sm">2. เครื่องที่ 2 / 3 (iPad • iPhone • Mac)</div>
+          <p style="color: var(--text-secondary);">วางรหัสซิงค์ที่ได้จากเครื่องแรก เพื่อดึงคลังและซิงค์ตรงกันทุกเครื่อง</p>
+          <div class="flex gap-2">
+            <input id="autoSyncCodeInput" type="text" maxlength="64" placeholder="เช่น MATCHA-7K9P-X4M2-Q8R5" class="input-clean flex-1 rounded-xl px-3 py-2 font-mono-num uppercase font-bold" />
+            <button id="btnAutoSyncJoin" type="button" class="px-4 py-2 rounded-xl matcha-gradient text-white text-xs font-bold shrink-0 hover:opacity-95 transition">
+              🔗 เชื่อมเลย
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Active Connected Pane -->
+      <div id="autoSyncActivePane" class="hidden space-y-3 text-xs">
+        <div class="rounded-2xl p-3.5 space-y-2" style="background-color: var(--bg-subtle);">
+          <div class="flex items-center justify-between">
+            <span class="font-bold" style="color: var(--text-secondary);">รหัสซิงค์ส่วนตัวของคุณ (เก็บไว้เป็นความลับ)</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <code id="autoSyncCodeDisplay" class="flex-1 px-3 py-2 rounded-xl surface-card font-mono-num font-extrabold text-xs tracking-wider select-all truncate">—</code>
+            <button id="btnAutoSyncCopyCode" type="button" class="px-3 py-2 rounded-xl surface-card text-[11px] font-bold hover:opacity-85 shrink-0">📋 คัดลอก</button>
+          </div>
+        </div>
+
+        <button id="btnAutoSyncCopyMagicLink" type="button" class="w-full py-2.5 px-4 rounded-xl gold-shimmer-btn text-xs font-extrabold transition">
+          📲 คัดลอกลิงก์เชื่อม iPad / iPhone (ส่ง AirDrop / LINE)
+        </button>
+
+        <p class="text-[11px] leading-relaxed px-1" style="color: var(--text-secondary);">
+          ⚡ <strong>ทำงานอัตโนมัติ:</strong> ทุกครั้งที่ชงมัทฉะหรือแก้ไขคลัง ระบบจะส่งขึ้น Cloud ภายใน 1.5 วิ และดึงข้อมูลล่าสุดให้อัตโนมัติเมื่อเปิดอีกเครื่อง (รูป Photo Journal เก็บในเครื่องแต่ละเครื่องเพื่อความเร็ว)
+        </p>
+
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btnAutoSyncNow" type="button" class="py-2 rounded-xl matcha-gradient text-white text-xs font-bold hover:opacity-95 transition">🔄 ซิงค์ตอนนี้</button>
+          <button id="btnAutoSyncForcePush" type="button" class="py-2 rounded-xl surface-card text-xs font-bold hover:opacity-85 transition">⬆️ ส่งเครื่องนี้ขึ้น Cloud</button>
+        </div>
+        <button id="btnAutoSyncDisconnect" type="button" class="w-full py-2 rounded-xl btn-danger-ghost text-[11px] font-bold">
+          ⏸ หยุดซิงค์เครื่องนี้ (ไม่ลบข้อมูลในเครื่อง)
         </button>
       </div>
     </div>

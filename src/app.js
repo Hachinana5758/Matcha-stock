@@ -4,6 +4,7 @@
   const THEME_KEY = 'eve_matcha_theme';
   const LANG_KEY = 'eve_matcha_lang';
   const CLOUD_CFG_KEY = 'eve_matcha_cloud_cfg';
+  const AUTO_SYNC_KEY = 'eve_matcha_autosync_v1';
 
   const E = window.EVE_MATCHA_ENGINE;
   const S = window.EVE_MATCHA_STORAGE;
@@ -175,6 +176,9 @@
   let radarChart = null;
   let scatterChart = null;
 
+  let isApplyingRemoteSync = false;
+  let autoSyncDebounceTimer = null;
+
   function saveState() {
     const res = S.saveAppState(STORAGE_KEY, state, { includePhotosInLocalStorage: !usingIndexedDbForPhotos });
     if (!res.ok) {
@@ -183,6 +187,8 @@
       } else {
         showToast('⚠️ ไม่สามารถบันทึกข้อมูลลงเครื่องได้', 'rose');
       }
+    } else if (!isApplyingRemoteSync && typeof scheduleAutoSyncPush === 'function') {
+      scheduleAutoSyncPush();
     }
     return res;
   }
@@ -4755,13 +4761,352 @@
     });
   }
 
+  // ==================== BUILT-IN AUTO CLOUD SYNC (MAC • IPAD • IPHONE) ====================
+  let autoSyncInFlight = false;
+  let lastAutoPullCheckMs = 0;
+
+  function getAutoSyncCfg() {
+    try {
+      const raw = localStorage.getItem(AUTO_SYNC_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (parsed && E.isValidSyncCode(parsed.code)) {
+        return {
+          code: E.normalizeSyncCode(parsed.code),
+          revision: E.safeNum(parsed.revision, 0),
+          lastSyncAt: parsed.lastSyncAt || null
+        };
+      }
+    } catch (e) {}
+    return null;
+  }
+
+  function saveAutoSyncCfg(cfg) {
+    try {
+      if (!cfg) localStorage.removeItem(AUTO_SYNC_KEY);
+      else localStorage.setItem(AUTO_SYNC_KEY, JSON.stringify(cfg));
+    } catch (e) {}
+  }
+
+  function buildSyncPayload() {
+    // Strip local IndexedDB photos to keep cross-device sync ultra-fast (~15-40 KB)
+    const { photos, ...rest } = state;
+    return { ...rest, photos: [] };
+  }
+
+  function renderAutoSyncUI(statusMode = null) {
+    const cfg = getAutoSyncCfg();
+    const dot = document.getElementById('sidebarSyncDot');
+    const mini = document.getElementById('sidebarSyncMini');
+    const badge = document.getElementById('autoSyncStatusBadge');
+    const lastEl = document.getElementById('autoSyncLastTime');
+    const setupPane = document.getElementById('autoSyncSetupPane');
+    const activePane = document.getElementById('autoSyncActivePane');
+    const codeDisp = document.getElementById('autoSyncCodeDisplay');
+
+    const formatTime = (iso) => {
+      if (!iso) return tr('ยังไม่ซิงค์', 'Pending');
+      try {
+        return new Date(iso).toLocaleTimeString(isEn() ? 'en-US' : 'th-TH', { hour: '2-digit', minute: '2-digit' });
+      } catch (e) {
+        return '—';
+      }
+    };
+
+    if (!cfg) {
+      if (dot) dot.className = 'w-2 h-2 rounded-full bg-slate-400 shrink-0';
+      if (mini) mini.textContent = tr('ปิดอยู่', 'Off');
+      if (badge) badge.textContent = tr('⚪ ยังไม่ได้เปิดซิงค์', '⚪ Sync Not Connected');
+      if (lastEl) lastEl.textContent = tr('เฉพาะเครื่องนี้', 'This device only');
+      setupPane?.classList.remove('hidden');
+      activePane?.classList.add('hidden');
+      return;
+    }
+
+    setupPane?.classList.add('hidden');
+    activePane?.classList.remove('hidden');
+    if (codeDisp) codeDisp.textContent = cfg.code;
+
+    if (statusMode === 'syncing') {
+      if (dot) dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0';
+      if (mini) mini.textContent = tr('กำลังซิงค์', 'Syncing');
+      if (badge) badge.textContent = tr('🟡 กำลังซิงค์กับ Cloud...', '🟡 Syncing with Cloud...');
+    } else if (statusMode === 'error') {
+      if (dot) dot.className = 'w-2 h-2 rounded-full bg-rose-500 shrink-0';
+      if (mini) mini.textContent = 'Offline';
+      if (badge) badge.textContent = tr('🟠 ออฟไลน์ — จะซิงค์เมื่อต่อเน็ต', '🟠 Offline — will sync when online');
+    } else {
+      if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-500 shrink-0';
+      if (mini) mini.textContent = cfg.lastSyncAt ? `✓ ${formatTime(cfg.lastSyncAt)}` : tr('อัตโนมัติ', 'Auto');
+      if (badge) badge.textContent = tr('🟢 ซิงค์อัตโนมัติทำงานอยู่', '🟢 Auto-Sync Active');
+    }
+    if (lastEl) {
+      lastEl.textContent = cfg.lastSyncAt
+        ? `${tr('ล่าสุด', 'Last')} ${formatTime(cfg.lastSyncAt)} (v${cfg.revision})`
+        : `v${cfg.revision}`;
+    }
+  }
+
+  async function applyRemoteCloudPayload(remotePayload, cfg, remoteRev, remoteUpdatedAt, { silent = false } = {}) {
+    const migrated = E.migrateMatchaBackup(remotePayload);
+    const localPhotos = Array.isArray(state.photos) ? state.photos : [];
+    isApplyingRemoteSync = true;
+    try {
+      state = {
+        ...migrated,
+        settings: { ...DEFAULT_SETTINGS, ...(migrated.settings || {}) },
+        photos: localPhotos
+      };
+      S.saveAppState(STORAGE_KEY, state, { includePhotosInLocalStorage: !usingIndexedDbForPhotos });
+      saveAutoSyncCfg({ ...cfg, revision: remoteRev, lastSyncAt: remoteUpdatedAt || new Date().toISOString() });
+      syncCurrencyUI();
+      syncTimerSoundUI();
+      renderTab(activeTab);
+    } finally {
+      isApplyingRemoteSync = false;
+    }
+    renderAutoSyncUI('synced');
+    if (!silent) {
+      showToast(tr('☁️ อัปเดตข้อมูลล่าสุดจากอีกเครื่องแล้ว!', '☁️ Synced latest data from your other device!'));
+    }
+  }
+
+  async function pullAutoSync({ silent = true, forceApply = false } = {}) {
+    const cfg = getAutoSyncCfg();
+    if (!cfg || autoSyncInFlight || typeof fetch !== 'function') return { ok: false };
+    autoSyncInFlight = true;
+    lastAutoPullCheckMs = Date.now();
+    renderAutoSyncUI('syncing');
+    try {
+      const res = await fetch('/api/sync', {
+        method: 'GET',
+        headers: { 'X-Sync-Code': cfg.code },
+        cache: 'no-store'
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      if (data.found && data.payload && (forceApply || Number(data.revision) > Number(cfg.revision))) {
+        await applyRemoteCloudPayload(data.payload, cfg, Number(data.revision) || 1, data.updatedAt, { silent });
+        return { ok: true, pulled: true, revision: Number(data.revision) || 1 };
+      }
+      renderAutoSyncUI('synced');
+      return { ok: true, pulled: false, found: Boolean(data.found), revision: Number(data.revision) || 0 };
+    } catch (err) {
+      renderAutoSyncUI('error');
+      return { ok: false, error: err };
+    } finally {
+      autoSyncInFlight = false;
+    }
+  }
+
+  async function pushAutoSync({ force = false, silent = true } = {}) {
+    const cfg = getAutoSyncCfg();
+    if (!cfg || autoSyncInFlight || typeof fetch !== 'function') return { ok: false };
+    autoSyncInFlight = true;
+    renderAutoSyncUI('syncing');
+    try {
+      const res = await fetch('/api/sync', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Sync-Code': cfg.code
+        },
+        body: JSON.stringify({
+          payload: buildSyncPayload(),
+          baseRevision: cfg.revision,
+          force
+        })
+      });
+      if (res.status === 409) {
+        const conflictData = await res.json().catch(() => ({}));
+        if (!force && conflictData.payload) {
+          await applyRemoteCloudPayload(conflictData.payload, cfg, Number(conflictData.revision) || cfg.revision + 1, conflictData.updatedAt, { silent: false });
+          return { ok: true, conflictResolved: true };
+        }
+      }
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      saveAutoSyncCfg({
+        ...cfg,
+        revision: Number(data.revision) || cfg.revision + 1,
+        lastSyncAt: data.updatedAt || new Date().toISOString()
+      });
+      renderAutoSyncUI('synced');
+      if (!silent) {
+        showToast(tr('☁️ บันทึกขึ้น Cloud เรียบร้อยแล้ว!', '☁️ Synced to Cloud!'));
+      }
+      return { ok: true, revision: Number(data.revision) };
+    } catch (err) {
+      renderAutoSyncUI('error');
+      if (!silent) {
+        showToast(tr('ซิงค์ไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ต', 'Cloud sync failed — please check connection'), 'rose');
+      }
+      return { ok: false, error: err };
+    } finally {
+      autoSyncInFlight = false;
+    }
+  }
+
+  function scheduleAutoSyncPush() {
+    if (!getAutoSyncCfg()) return;
+    if (autoSyncDebounceTimer) clearTimeout(autoSyncDebounceTimer);
+    autoSyncDebounceTimer = setTimeout(() => {
+      autoSyncDebounceTimer = null;
+      pushAutoSync({ force: false, silent: true });
+    }, 1500);
+  }
+
+  async function connectSyncCode(rawCode, { fromMagicLink = false } = {}) {
+    const code = E.normalizeSyncCode(rawCode);
+    if (!E.isValidSyncCode(code)) {
+      showToast(tr('รหัสซิงค์ต้องยาวอย่างน้อย 10 ตัวอักษร (ตัวอักษรอังกฤษ/ตัวเลข)', 'Sync Code must be at least 10 characters'), 'rose');
+      return;
+    }
+    const nextCfg = { code, revision: 0, lastSyncAt: null };
+    saveAutoSyncCfg(nextCfg);
+    renderAutoSyncUI('syncing');
+
+    const pullRes = await pullAutoSync({ silent: true, forceApply: true });
+    if (pullRes.ok && pullRes.pulled) {
+      document.getElementById('welcomeModal')?.classList.add('hidden');
+      showToast(tr(
+        fromMagicLink ? '☁️ เชื่อมต่อเครื่องนี้และดึงคลังมัทฉะเรียบร้อยแล้ว! ✨' : '☁️ เชื่อมต่อและดึงข้อมูลจากอีกเครื่องเรียบร้อยแล้ว!',
+        fromMagicLink ? '☁️ Device linked & matcha vault synced! ✨' : '☁️ Connected & pulled your matcha vault!'
+      ));
+      return;
+    }
+    if (pullRes.ok && !pullRes.found) {
+      const pushRes = await pushAutoSync({ force: true, silent: true });
+      if (pushRes.ok) {
+        showToast(tr('☁️ สร้างห้องซิงค์และอัปโหลดคลังขึ้น Cloud แล้ว!', '☁️ Vault created & uploaded to Cloud!'));
+      }
+      return;
+    }
+    showToast(tr('ไม่สามารถเชื่อมต่อ Cloud ได้ กรุณาลองใหม่', 'Could not reach Cloud Sync — please retry'), 'rose');
+  }
+
+  document.getElementById('btnOpenAutoSync')?.addEventListener('click', () => {
+    renderAutoSyncUI();
+    document.getElementById('autoSyncModal')?.classList.remove('hidden');
+    applyPageLanguage();
+  });
+  document.getElementById('btnCloseAutoSync')?.addEventListener('click', () => {
+    document.getElementById('autoSyncModal')?.classList.add('hidden');
+  });
+
+  document.getElementById('btnAutoSyncCreate')?.addEventListener('click', async () => {
+    const prefix = (state.settings.profileName || 'MATCHA').replace(/[^A-Za-z0-9]/g, '').slice(0, 6) || 'MATCHA';
+    const newCode = E.generateSyncCode(prefix);
+    saveAutoSyncCfg({ code: newCode, revision: 0, lastSyncAt: null });
+    renderAutoSyncUI('syncing');
+    const res = await pushAutoSync({ force: true, silent: true });
+    if (res.ok) {
+      showToast(tr('☁️ เปิดซิงค์อัตโนมัติแล้ว! คัดลอกลิงก์ไปเปิดบน iPad/iPhone ได้เลย ✨', '☁️ Auto-Sync enabled! Copy Magic Link to pair iPad/iPhone ✨'), 'emerald', { duration: 4500 });
+    } else {
+      saveAutoSyncCfg(null);
+      renderAutoSyncUI();
+      showToast(tr('เชื่อมต่อ Cloud ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง', 'Could not enable Cloud Sync — please retry'), 'rose');
+    }
+  });
+
+  document.getElementById('btnAutoSyncJoin')?.addEventListener('click', async () => {
+    const inp = document.getElementById('autoSyncCodeInput');
+    await connectSyncCode(inp?.value || '', { fromMagicLink: false });
+  });
+
+  document.getElementById('btnAutoSyncCopyCode')?.addEventListener('click', async () => {
+    const cfg = getAutoSyncCfg();
+    if (!cfg) return;
+    try {
+      await navigator.clipboard.writeText(cfg.code);
+      showToast(tr('คัดลอกรหัสซิงค์แล้ว 📋', 'Sync Code copied 📋'));
+    } catch (e) {
+      showToast(cfg.code, 'amber', { duration: 5000 });
+    }
+  });
+
+  document.getElementById('btnAutoSyncCopyMagicLink')?.addEventListener('click', async () => {
+    const cfg = getAutoSyncCfg();
+    if (!cfg) return;
+    const base = (location.origin && location.origin !== 'null') ? location.origin : 'https://evematchastock.vercel.app';
+    const magicUrl = `${base}/#sync=${encodeURIComponent(cfg.code)}`;
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: 'Matcha Studio — Device Sync Link',
+          text: tr('แตะลิงก์นี้บน iPad / iPhone เพื่อเชื่อมซิงค์คลังมัทฉะอัตโนมัติ:', 'Open this link on your iPad / iPhone to auto-sync your matcha vault:'),
+          url: magicUrl
+        });
+        return;
+      } catch (e) {
+        if (e && e.name === 'AbortError') return;
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(magicUrl);
+      showToast(tr('คัดลอกลิงก์เชื่อมเครื่องแล้ว! ส่งผ่าน AirDrop / LINE ไปเปิดบน iPad/iPhone ได้เลย 📲', 'Magic Link copied! Open it on iPad/iPhone to link automatically 📲'), 'emerald', { duration: 4500 });
+    } catch (e) {
+      showToast(magicUrl, 'amber', { duration: 6000 });
+    }
+  });
+
+  document.getElementById('btnAutoSyncNow')?.addEventListener('click', async () => {
+    const pullRes = await pullAutoSync({ silent: false, forceApply: false });
+    if (pullRes.ok && !pullRes.pulled) {
+      await pushAutoSync({ force: false, silent: false });
+    }
+  });
+
+  document.getElementById('btnAutoSyncForcePush')?.addEventListener('click', () => {
+    askConfirm(
+      tr('ยืนยันส่งข้อมูลเครื่องนี้ขึ้นไปแทนที่บน Cloud ใช่ไหม?', 'Overwrite Cloud vault with this device’s current data?'),
+      async () => { await pushAutoSync({ force: true, silent: false }); }
+    );
+  });
+
+  document.getElementById('btnAutoSyncDisconnect')?.addEventListener('click', () => {
+    askConfirm(
+      tr('หยุดซิงค์เครื่องนี้ใช่ไหม? (ข้อมูลทั้งหมดในเครื่องจะยังอยู่ครบ)', 'Disconnect Auto-Sync on this device? (All local data stays safe)'),
+      () => {
+        if (autoSyncDebounceTimer) { clearTimeout(autoSyncDebounceTimer); autoSyncDebounceTimer = null; }
+        saveAutoSyncCfg(null);
+        renderAutoSyncUI();
+        showToast(tr('หยุดซิงค์เครื่องนี้แล้ว (ข้อมูลในเครื่องยังอยู่ครบ)', 'Auto-Sync disconnected (local data kept)'), 'amber');
+      }
+    );
+  });
+
+  // Auto-pull when returning to foreground on iPhone/iPad/Mac or reconnecting online
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && getAutoSyncCfg() && Date.now() - lastAutoPullCheckMs > 10000) {
+      pullAutoSync({ silent: false });
+    }
+  });
+  window.addEventListener('online', () => {
+    if (getAutoSyncCfg()) pullAutoSync({ silent: true });
+  });
+
   // Boot
   updateTimerUI();
   syncTimerSoundUI();
   syncCurrencyUI();
+  renderAutoSyncUI();
   renderTab(activeTab);
   hydratePhotosFromIndexedDb();
-  if (isFirstVisit) {
-    document.getElementById('welcomeModal')?.classList.remove('hidden');
+
+  // Check for Magic Sync Link (#sync=CODE) or silent foreground sync on boot
+  const bootHash = String(location.hash || '');
+  const magicMatch = bootHash.match(/^#sync=([A-Za-z0-9%-]{10,80})$/);
+  if (magicMatch) {
+    const magicCode = decodeURIComponent(magicMatch[1]);
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+    connectSyncCode(magicCode, { fromMagicLink: true });
+  } else {
+    if (isFirstVisit) {
+      document.getElementById('welcomeModal')?.classList.remove('hidden');
+    }
+    if (getAutoSyncCfg()) {
+      pullAutoSync({ silent: true });
+    }
   }
 })();

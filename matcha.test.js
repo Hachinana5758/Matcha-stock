@@ -348,4 +348,12 @@ test('CSV / Excel Export: includes UTF-8 BOM, RFC 4180 quoting & formula-injecti
   assert.ok(brewCsv.includes('2026-12-20,Wako,Usucha,2,40,Yes'));
 });
 
+test('Built-in Auto-Sync Code: generates valid unambiguous codes & normalizes user input', () => {
+  const code = E.generateSyncCode('EVE');
+  assert.ok(code.startsWith('EVE-'));
+  assert.ok(E.isValidSyncCode(code));
+  assert.equal(E.normalizeSyncCode('  eve-ab12-cd34! '), 'EVE-AB12-CD34');
+  assert.equal(E.isValidSyncCode('short'), false);
+});
+
 console.log(`\n📊 Summary: ${passed} passed, 0 failed\n`);
