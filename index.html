@@ -596,10 +596,11 @@
                 <h2 class="text-sm font-extrabold">ประวัติการชงออก &amp; สถิติรายแบรนด์</h2>
                 <p class="text-xs" style="color: var(--text-secondary);">ลบรายการชงย้อนหลังพร้อมคืนกรัมเข้าคลังได้ทันที</p>
               </div>
-              <div class="flex items-center gap-2">
+              <div class="flex flex-wrap items-center gap-2">
                 <select id="invLogBrandFilter" class="input-clean rounded-xl px-2.5 py-1.5 text-xs font-semibold">
                   <option value="ALL">ทุกแบรนด์</option>
                 </select>
+                <button id="btnExportBrewCsv" type="button" class="px-2.5 py-1.5 rounded-xl surface-card text-[11px] font-bold hover:opacity-85 transition" title="ส่งออกประวัติชงเป็นไฟล์ Excel / CSV">📑 CSV</button>
                 <span id="invActivityCount" class="text-[11px] font-mono-num font-bold" style="color: var(--text-secondary);">0 รายการชง</span>
               </div>
             </div>
@@ -1222,6 +1223,7 @@ create policy "allow_room_sync" on public.eve_matcha_sync
               <div class="text-xs" style="color: var(--text-secondary);">ข้อมูลของแต่ละคนเก็บแยกในเครื่องตัวเอง 100% — เลือกล้างเป็นคลังเปล่า หรือโหลดชุดตัวอย่าง 12 แบรนด์ได้ตลอดเวลา</div>
             </div>
             <div class="flex flex-wrap items-center gap-2">
+              <button id="btnExportInventoryCsv" type="button" class="px-4 py-2 rounded-xl surface-card text-xs font-bold hover:opacity-85">📑 ส่งออกตารางคลัง (Excel/CSV)</button>
               <button id="btnRequestEmptyStart" type="button" class="px-4 py-2 rounded-xl surface-card text-xs font-bold hover:opacity-85">✨ ล้างคลังเป็น 0 (เริ่มใหม่)</button>
               <button id="btnRequestReset" type="button" class="px-4 py-2 rounded-xl border border-rose-400/60 btn-danger-ghost text-xs font-bold">โหลดชุดตัวอย่าง 12 แบรนด์</button>
             </div>

@@ -258,6 +258,8 @@
     'ข้อมูลของแต่ละคนเก็บแยกในเครื่องตัวเอง 100% — เลือกล้างเป็นคลังเปล่า หรือโหลดชุดตัวอย่าง 12 แบรนด์ได้ตลอดเวลา': 'All data stays 100% private on each device — reset to empty or load 12 sample brands anytime',
     '✨ ล้างคลังเป็น 0 (เริ่มใหม่)': '✨ Reset to Empty (0 Tins)',
     'โหลดชุดตัวอย่าง 12 แบรนด์': 'Load 12-Brand Sample',
+    '📑 ส่งออกตารางคลัง (Excel/CSV)': '📑 Export Stock (Excel/CSV)',
+    'ส่งออกประวัติชงเป็นไฟล์ Excel / CSV': 'Export Brew History to Excel / CSV',
 
     // Modals (Quick Brew, Add/Edit Matcha, Recipe, Restock, Calendar, Export Studio, Install, Welcome, Mood Picker)
     '🍵 บันทึกชงแก้วนี้': '🍵 Log This Brew',

@@ -337,4 +337,15 @@ test('Stock & Stats Summary Card Engine: prioritizes opened tins, caps rows & tr
   assert.equal(sum.totalSavedThb, 220);
 });
 
+test('CSV / Excel Export: includes UTF-8 BOM, RFC 4180 quoting & formula-injection safety', () => {
+  const tin = { name: 'Marukyu, "Wako"', tier: 'Tasting / Special', origin: 'Uji', channel: 'Japan', grams: 20, initialGrams: 40, paidThb: 800, status: 'opened', note: '=SUM(A1)' };
+  const invCsv = E.buildInventoryCsv([tin], CFG);
+  assert.ok(invCsv.startsWith('\uFEFF'), 'Must start with UTF-8 BOM for Thai Excel/Numbers');
+  assert.ok(invCsv.includes('"Marukyu, ""Wako"""'));
+  assert.ok(invCsv.includes("'=SUM(A1)"));
+  const brewCsv = E.buildBrewLogsCsv([{ date: '2026-12-20', matchaName: 'Wako', drinkName: 'Usucha', gramsUsed: 2, costThb: 40 }]);
+  assert.ok(brewCsv.startsWith('\uFEFF'));
+  assert.ok(brewCsv.includes('2026-12-20,Wako,Usucha,2,40,Yes'));
+});
+
 console.log(`\n📊 Summary: ${passed} passed, 0 failed\n`);

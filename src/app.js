@@ -4684,9 +4684,75 @@
     showToast(`ดาวน์โหลด ${preparedPosterFilename} แล้ว (บน iPhone อยู่ในแอป "ไฟล์ / Downloads")`);
   });
 
-  // Register Offline Service Worker on HTTPS (Vercel) or localhost
+  // ==================== EXCEL / CSV EXPORT (UTF-8 BOM) ====================
+  function downloadCsvFile(csvText, filename) {
+    const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  }
+
+  document.getElementById('btnExportInventoryCsv')?.addEventListener('click', () => {
+    const localDate = E.formatLocalIsoDate(new Date());
+    const csv = E.buildInventoryCsv(state.inventory, state.settings);
+    downloadCsvFile(csv, `matcha_inventory_${localDate}.csv`);
+    showToast(tr('ส่งออกตารางคลังมัทฉะ (.csv) แล้ว — เปิดใน Excel / Numbers ได้เลย 📑', 'Exported stock table (.csv) — ready for Excel / Numbers 📑'));
+  });
+
+  document.getElementById('btnExportBrewCsv')?.addEventListener('click', () => {
+    if (!state.brewLogs.length) {
+      showToast(tr('ยังไม่มีประวัติการชงให้ส่งออกครับ', 'No brew logs to export yet'), 'amber');
+      return;
+    }
+    const localDate = E.formatLocalIsoDate(new Date());
+    const csv = E.buildBrewLogsCsv(state.brewLogs);
+    downloadCsvFile(csv, `matcha_brew_logs_${localDate}.csv`);
+    showToast(tr(`ส่งออกประวัติชง ${state.brewLogs.length} แก้ว (.csv) แล้ว 📑`, `Exported ${state.brewLogs.length} brew logs (.csv) 📑`));
+  });
+
+  // Register Offline Service Worker + 1-Tap PWA Auto-Update Notification
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-    navigator.serviceWorker.register('/sw.js').catch(() => {});
+    let swUpdatePrompted = false;
+    const promptSwUpdate = () => {
+      if (swUpdatePrompted) return;
+      swUpdatePrompted = true;
+      showToast(
+        tr('✨ มีอัปเดตเวอร์ชันใหม่พร้อมใช้งาน!', '✨ A new version is ready!'),
+        'emerald',
+        {
+          duration: 15000,
+          actionLabel: tr('อัปเดตเลย', 'Update Now'),
+          onAction: () => window.location.reload()
+        }
+      );
+    };
+
+    navigator.serviceWorker.register('/sw.js').then((reg) => {
+      if (reg.waiting && navigator.serviceWorker.controller) {
+        promptSwUpdate();
+      }
+      reg.addEventListener('updatefound', () => {
+        const nextWorker = reg.installing;
+        if (!nextWorker) return;
+        nextWorker.addEventListener('statechange', () => {
+          if (nextWorker.state === 'installed' && navigator.serviceWorker.controller) {
+            promptSwUpdate();
+          }
+        });
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+          reg.update().catch(() => {});
+        }
+      });
+    }).catch(() => {});
+
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      promptSwUpdate();
+    });
   }
 
   // Boot

@@ -1169,6 +1169,69 @@
     };
   }
 
+  function csvCell(val, isText = true) {
+    let s = val === null || val === undefined ? '' : String(val);
+    if (isText && /^[=+\-@]/.test(s)) s = `'${s}`;
+    if (/[",\r\n]/.test(s)) {
+      return `"${s.replace(/"/g, '""')}"`;
+    }
+    return s;
+  }
+
+  function buildInventoryCsv(items, settings = {}) {
+    const list = Array.isArray(items) ? items : [];
+    const gPerCup = Math.max(0.5, safeNum(settings?.gramsPerCup, 4));
+    const milkCost = safeNum(settings?.milkCostThb, 12.06);
+    const headers = [
+      'Brand / Model', 'Tier', 'Origin', 'Channel', 'Status',
+      'Initial (g)', 'Remaining (g)', 'Brewed (g)', 'Net Paid (THB)',
+      'Cost/g (THB)', `Latte Cost ${gPerCup}g (THB)`, 'BBF', 'Overall Score', 'Notes'
+    ];
+    const rows = [headers.map((h) => csvCell(h, true)).join(',')];
+    list.forEach((raw) => {
+      const m = normalizeInventoryItem(raw);
+      const pg = m.initialGrams > 0 ? m.paidThb / m.initialGrams : 0;
+      const latte = pg * gPerCup + milkCost;
+      const brewed = Math.max(0, m.initialGrams - m.grams);
+      const score = calcTastingOverallScore(m.tasting);
+      rows.push([
+        csvCell(m.name, true),
+        csvCell(m.tier, true),
+        csvCell(m.origin, true),
+        csvCell(m.channel, true),
+        csvCell(m.status, true),
+        csvCell(m.initialGrams, false),
+        csvCell(m.grams, false),
+        csvCell(Number(brewed.toFixed(2)), false),
+        csvCell(m.paidThb, false),
+        csvCell(Number(pg.toFixed(2)), false),
+        csvCell(Number(latte.toFixed(2)), false),
+        csvCell(m.bbf || '', true),
+        csvCell(score !== null ? score : '', false),
+        csvCell(m.note || '', true)
+      ].join(','));
+    });
+    return '\uFEFF' + rows.join('\r\n') + '\r\n';
+  }
+
+  function buildBrewLogsCsv(brewLogs) {
+    const logs = Array.isArray(brewLogs) ? brewLogs : [];
+    const headers = ['Date', 'Matcha Brand', 'Drink', 'Grams Used (g)', 'Cup Cost (THB)', 'Stock Deducted'];
+    const rows = [headers.map((h) => csvCell(h, true)).join(',')];
+    logs.forEach((l) => {
+      if (!l) return;
+      rows.push([
+        csvCell(l.date || '', true),
+        csvCell(l.matchaName || '', true),
+        csvCell(l.drinkName || 'Matcha Latte', true),
+        csvCell(safeNum(l.gramsUsed, 0), false),
+        csvCell(safeNum(l.costThb, 0), false),
+        csvCell(l.noStockDeduct ? 'No' : 'Yes', true)
+      ].join(','));
+    });
+    return '\uFEFF' + rows.join('\r\n') + '\r\n';
+  }
+
   const engine = {
     safeNum,
     escapeHtml,
@@ -1188,6 +1251,8 @@
     calcMonthlyRecap,
     calcMatchaAchievements,
     buildStockStatsSummary,
+    buildInventoryCsv,
+    buildBrewLogsCsv,
     DEFAULT_FX,
     getCurrencyMeta,
     convertThbToCurrency,
