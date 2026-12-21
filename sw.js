@@ -1,4 +1,4 @@
-const CACHE_NAME = 'eve-matcha-master-v18';
+const CACHE_NAME = 'eve-matcha-master-v19';
 const CORE_ASSETS = [
   '/',
   '/index.html',
@@ -59,7 +59,15 @@ self.addEventListener('fetch', (event) => {
           }
           return res;
         })
-        .catch(() => caches.match(event.request).then((cached) => cached || caches.match('/index.html')))
+        .catch(() =>
+          caches.match(event.request).then((cached) => {
+            if (cached) return cached;
+            if (event.request.mode === 'navigate') {
+              return caches.match('/index.html').then((shell) => shell || new Response('', { status: 503 }));
+            }
+            return new Response('', { status: 503 });
+          })
+        )
     );
     return;
   }
@@ -76,7 +84,7 @@ self.addEventListener('fetch', (event) => {
             }
             return res;
           })
-          .catch(() => cached);
+          .catch(() => cached || new Response('', { status: 503 }));
         return cached || netPromise;
       })
     );

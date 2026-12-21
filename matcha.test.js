@@ -354,6 +354,182 @@ test('Built-in Auto-Sync Code: generates valid unambiguous codes & normalizes us
   assert.ok(E.isValidSyncCode(code));
   assert.equal(E.normalizeSyncCode('  eve-ab12-cd34! '), 'EVE-AB12-CD34');
   assert.equal(E.isValidSyncCode('short'), false);
+  const badRngCode = E.generateSyncCode('TEST', () => NaN);
+  assert.ok(E.isValidSyncCode(badRngCode));
+});
+
+test('Matcha Preset Tags & Theme Registry: exports curated bilingual tags & 4 themes', () => {
+  assert.ok(Array.isArray(E.MATCHA_PRESET_TAGS));
+  assert.ok(E.MATCHA_PRESET_TAGS.length >= 8);
+  const presetIds = E.MATCHA_PRESET_TAGS.map((t) => t.id);
+  ['daily-latte', 'ceremonial', 'nutty', 'umami', 'first-flush', 'gift', 'single-cultivar', 'reorder'].forEach((id) => {
+    assert.ok(presetIds.includes(id), `Missing preset tag: ${id}`);
+  });
+  E.MATCHA_PRESET_TAGS.forEach((t) => {
+    assert.ok(t.id && t.labelTh && t.labelEn && t.emoji);
+  });
+
+  assert.ok(Array.isArray(E.MATCHA_THEMES));
+  assert.equal(E.MATCHA_THEMES.length, 4);
+  assert.equal(JSON.stringify(E.MATCHA_THEMES.map((t) => t.id)), JSON.stringify(['kyoto', 'sakura', 'hojicha', 'midnight']));
+  E.MATCHA_THEMES.forEach((th) => {
+    assert.ok(th.id && th.nameTh && th.nameEn && th.swatchPrimary && th.swatchAccent);
+  });
+});
+
+test('normalizeTags: handles string/array, dedups, strips XSS/unsafe chars, caps 8 tags & 24 chars', () => {
+  assert.equal(
+    JSON.stringify(E.normalizeTags('  Daily-Latte , nutty, daily-latte, <script>alert(1)</script>umami ')),
+    JSON.stringify(['daily-latte', 'nutty', 'alert(1)umami'])
+  );
+  assert.equal(
+    JSON.stringify(E.normalizeTags(['  ลาเต้ประจำวัน ', 'ลาเต้ประจำวัน', '<b>ceremonial</b>', 'bad"quote\'semi;'])),
+    JSON.stringify(['ลาเต้ประจำวัน', 'ceremonial', 'badquotesemi'])
+  );
+  const longTag = 'abcdefghijklmnopqrstuvwxyz123456';
+  assert.equal(E.normalizeTags([longTag])[0].length, 24);
+  const many = E.normalizeTags(['t1', 't2', 't3', 't4', 't5', 't6', 't7', 't8', 't9', 't10']);
+  assert.equal(many.length, 8);
+  assert.equal(many[7], 't8');
+  assert.equal(JSON.stringify(E.normalizeTags(null)), '[]');
+  assert.equal(JSON.stringify(E.normalizeTags(undefined)), '[]');
+  assert.equal(JSON.stringify(E.normalizeTags(12345)), '[]');
+});
+
+test('normalizeInventoryItem: preserves tags, backward-compatible without tags, clamps tasting & unique IDs', () => {
+  const legacy = E.normalizeInventoryItem({ name: 'Legacy Uji', grams: 30, paidThb: 450 });
+  assert.equal(JSON.stringify(legacy.tags), '[]');
+  const tagged = E.normalizeInventoryItem({
+    name: '   ',
+    grams: 40,
+    paidThb: 600,
+    tags: 'daily-latte, nutty, daily-latte',
+    tasting: { aroma: 9, umami: -2, sweetness: 4, bitterness: 1, aftertaste: 5 }
+  });
+  assert.equal(tagged.name, 'Matcha');
+  assert.equal(JSON.stringify(tagged.tags), JSON.stringify(['daily-latte', 'nutty']));
+  assert.equal(tagged.tasting.aroma, 5);
+  assert.equal(tagged.tasting.umami, 0);
+  const a = E.normalizeInventoryItem({ name: 'A' });
+  const b = E.normalizeInventoryItem({ name: 'B' });
+  assert.ok(a.id !== b.id, 'Batch-normalized items without ID must get unique IDs');
+});
+
+test('filterInventoryByTag & calcTagCounts: filters ALL/tag & computes sorted frequency map', () => {
+  const inv = [
+    { id: '1', name: 'Tin 1', tags: ['daily-latte', 'nutty'] },
+    { id: '2', name: 'Tin 2', tags: 'ceremonial, umami, daily-latte' },
+    { id: '3', name: 'Tin 3', tags: ['daily-latte', 'daily-latte', 'umami'] },
+    { id: '4', name: 'Tin 4' }
+  ];
+  assert.equal(E.filterInventoryByTag(inv, 'ALL').length, 4);
+  assert.equal(E.filterInventoryByTag(inv, 'daily-latte').length, 3);
+  assert.equal(E.filterInventoryByTag(inv, 'UMAMI').length, 2);
+  assert.equal(E.filterInventoryByTag(inv, 'nonexistent').length, 0);
+  assert.equal(E.filterInventoryByTag(null, 'nutty').length, 0);
+
+  const counts = E.calcTagCounts(inv);
+  assert.equal(JSON.stringify(Object.entries(counts)), JSON.stringify([
+    ['daily-latte', 3],
+    ['umami', 2],
+    ['ceremonial', 1],
+    ['nutty', 1]
+  ]));
+  assert.equal(JSON.stringify(E.calcTagCounts([])), '{}');
+});
+
+test('Edge Cases: safeNum rejects whitespace/booleans/objects & Date helpers prevent rollover/UTC shift', () => {
+  assert.equal(E.safeNum('   ', 4), 4);
+  assert.equal(E.safeNum(true, 4), 4);
+  assert.equal(E.safeNum(false, 4), 4);
+  assert.equal(E.safeNum([], 4), 4);
+  assert.equal(E.safeNum({}, 4), 4);
+  assert.equal(E.safeNum(' 12.5 ', 4), 12.5);
+
+  assert.equal(E.parseLocalDate('2026-02-31'), null);
+  assert.equal(E.parseLocalDate('2026-13-01'), null);
+  assert.equal(E.formatLocalIsoDate('2026-12-13'), '2026-12-13');
+  assert.equal(E.addMonthsLocalIsoDate(6, new Date(2026, 7, 31)), '2027-02-28');
+  assert.equal(E.addMonthsLocalIsoDate(6, new Date(2027, 7, 31)), '2028-02-29');
+  assert.ok(/^\d{4}-\d{2}-\d{2}$/.test(E.addMonthsLocalIsoDate(6, null)));
+});
+
+test('Edge Cases: Deal checker with empty portfolio, Restock empty tin, & Freshness local date', () => {
+  const deal = E.calcDealEvaluation({ listPrice: 320, grams: 40 }, 0, CFG);
+  assert.equal(deal.perGram, 8);
+  assert.equal(deal.verdict, 'คุ้มมาก! น่ากด');
+
+  const emptyTin = { name: 'Wako', grams: 0, initialGrams: 40, paidThb: 800, status: 'empty', openedAt: '2026-01-01' };
+  const restocked = E.applyRestockLot(emptyTin, { addGrams: 40, addPaidThb: 760, date: '2026-12-20' });
+  assert.equal(restocked.updatedItem.status, 'freezer');
+  assert.equal(restocked.updatedItem.openedAt, null);
+  assert.equal(restocked.updatedItem.grams, 40);
+  assert.throws(() => E.applyRestockLot(emptyTin, null), /greater than 0/);
+
+  const freshTin = { status: 'opened', grams: 20, openedAt: '2026-12-01' };
+  const f = E.calcTinFreshness(freshTin, new Date(2026, 11, 11, 12, 0, 0));
+  assert.equal(f.code, 'fresh');
+  const sealedWithBbf = E.calcTinFreshness({ status: 'sealed', grams: 30, bbf: '2027-01-10' }, new Date(2026, 11, 11, 12, 0, 0));
+  assert.equal(sealedWithBbf.code, 'sealed');
+  assert.ok(sealedWithBbf.daysLeft >= 29);
+});
+
+test('Edge Cases: Currency FX <= 0, invalid decimals, negative zero & OWASP CSV escaping', () => {
+  assert.equal(E.convertThbToCurrency(225, 'JPY', { thbPer100Jpy: 0 }), 1000);
+  assert.equal(E.convertCurrencyToThb(1000, 'JPY', { thbPer100Jpy: -10 }), 225);
+  assert.equal(E.formatMoney(-0.001, { currency: 'THB' }, 2), '฿0.00');
+  assert.equal(E.formatMoney(50, { currency: 'THB' }, -5), '฿50');
+  assert.equal(E.formatMoney(50, { currency: 'THB' }, 99).startsWith('฿50.'), true);
+
+  const csv = E.buildInventoryCsv([
+    null,
+    { name: 'Wako', grams: 20, initialGrams: 40, paidThb: 800, note: ' =CMD()', tags: ['ceremonial', 'umami'] }
+  ], { gramsPerCup: 4, milkCostThb: -5 });
+  assert.ok(csv.includes("' =CMD()"));
+  assert.ok(csv.includes('"ceremonial, umami"'));
+  assert.equal(csv.trim().split('\r\n').length, 2);
+});
+
+test('Edge Cases: Persona rounding, Compare smoothness/milkCost, Streak bad dates & Backup resilience', () => {
+  const split = [
+    { name: 'Y', origin: 'Yame', initialGrams: 50.5, grams: 50.5, paidThb: 500 },
+    { name: 'U', origin: 'Uji', initialGrams: 49.5, grams: 49.5, paidThb: 500 },
+    null
+  ];
+  const p = E.calcMatchaPersona(split, CFG);
+  assert.equal(p.yamePct + p.ujiPct + p.otherPct, 100);
+
+  const cmp = E.compareTwoMatchas(
+    { id: 'a', name: 'A', initialGrams: 40, paidThb: 400, tasting: { aroma: 4, umami: 4, sweetness: 4, bitterness: 0.5, aftertaste: 4 } },
+    { id: 'b', name: 'B', initialGrams: 40, paidThb: 400, tasting: { aroma: 0, umami: 0, sweetness: 0, bitterness: 0, aftertaste: 0 } },
+    { gramsPerCup: 4, milkCostThb: 15 }
+  );
+  assert.equal(cmp.a.latteCost, 55);
+  assert.equal(cmp.a.axes.smoothness, 4.5);
+  assert.equal(cmp.b.axes.smoothness, 0);
+
+  const streak = E.calcBrewStreak([{ date: 'not-a-date' }, { date: '2026-12-13' }], new Date(2026, 11, 13));
+  assert.equal(streak.totalDaysBrewed, 1);
+  assert.equal(streak.currentStreak, 1);
+
+  const caf = E.calcDailyCaffeine(4, 300, 'bad', NaN);
+  assert.equal(caf.status, 'safe');
+
+  const migrated = E.migrateMatchaBackup({
+    schemaVersion: 3,
+    inventory: [null, { name: 'Old Tin', grams: 30, paidThb: 300 }],
+    settings: ['corrupted-array'],
+    favorites: ['corrupted-array'],
+    brewLogs: [null, { date: '2026-12-13', gramsUsed: 4, costThb: 45 }],
+    notes: ['', null, 'Keep in freezer']
+  });
+  assert.equal(migrated.schemaVersion, 3);
+  assert.equal(migrated.inventory.length, 1);
+  assert.equal(JSON.stringify(migrated.inventory[0].tags), '[]');
+  assert.equal(migrated.settings, null);
+  assert.equal(migrated.favorites, null);
+  assert.equal(migrated.brewLogs.length, 1);
+  assert.equal(migrated.notes.length, 1);
 });
 
 console.log(`\n📊 Summary: ${passed} passed, 0 failed\n`);

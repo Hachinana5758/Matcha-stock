@@ -332,7 +332,7 @@
                       <span id="cafCutoffTime" class="font-mono-num font-bold">ก่อน 15:00 น.</span>
                     </div>
                     <div class="h-2.5 w-full rounded-full overflow-hidden" style="background-color: var(--bg-subtle);">
-                      <div id="caffeineBar" class="h-full rounded-full transition-all duration-500" style="width:0%; background-color:#2F5D46;"></div>
+                      <div id="caffeineBar" class="h-full rounded-full transition-all duration-500" style="width:0%; background-color: var(--matcha-mid);"></div>
                     </div>
                   </div>
                 </div>
@@ -526,22 +526,22 @@
         <section id="tab-inventory" class="tab-panel hidden space-y-5">
           <!-- Inventory Stock-In / Brewed / Remaining Stats -->
           <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-            <div class="surface-card kpi-card rounded-2xl p-4 space-y-1 border-t-2 border-t-[#1A3628]">
+            <div class="surface-card kpi-card rounded-2xl p-4 space-y-1 border-t-2" style="border-top-color: var(--matcha-deep);">
               <div class="text-[11px] font-semibold" style="color: var(--text-secondary);">📦 รับเข้าทั้งหมด (Stock-In)</div>
               <div id="invStatInGrams" class="text-2xl font-extrabold font-mono-num">710 g</div>
               <div id="invStatInMeta" class="text-[11px]" style="color: var(--text-secondary);">12 แบรนด์ • ฿7,168</div>
             </div>
-            <div class="surface-card kpi-card rounded-2xl p-4 space-y-1 border-t-2 border-t-[#C6A769]">
+            <div class="surface-card kpi-card rounded-2xl p-4 space-y-1 border-t-2" style="border-top-color: var(--gold-accent);">
               <div class="text-[11px] font-semibold" style="color: var(--text-secondary);">🍵 ชงไปแล้วทั้งหมด</div>
               <div id="invStatBrewedGrams" class="text-2xl font-extrabold font-mono-num">0 g</div>
               <div id="invStatBrewedMeta" class="text-[11px]" style="color: var(--text-secondary);">0 แก้ว • 0% ของคลัง</div>
             </div>
-            <div class="surface-card kpi-card rounded-2xl p-4 space-y-1 border-t-2 border-t-[#2F5D46]">
+            <div class="surface-card kpi-card rounded-2xl p-4 space-y-1 border-t-2" style="border-top-color: var(--matcha-mid);">
               <div class="text-[11px] font-semibold" style="color: var(--text-secondary);">🍃 คงเหลือในคลัง</div>
               <div id="invStatRemGrams" class="text-2xl font-extrabold font-mono-num">710 g</div>
               <div id="invStatRemMeta" class="text-[11px]" style="color: var(--text-secondary);">ชงได้อีก ~177.5 แก้ว</div>
             </div>
-            <div class="surface-card kpi-card rounded-2xl p-4 space-y-1 border-t-2 border-t-[#8E6F3E]">
+            <div class="surface-card kpi-card rounded-2xl p-4 space-y-1 border-t-2" style="border-top-color: var(--gold-text);">
               <div class="text-[11px] font-semibold" style="color: var(--text-secondary);">🧊 สถานะกระปุก</div>
               <div id="invStatTinSummary" class="text-lg font-extrabold font-mono-num pt-1">เปิด 0 • เก็บ 12</div>
               <div id="invStatEmptyMeta" class="text-[11px]" style="color: var(--text-secondary);">หมดแล้ว 0 กระปุก</div>
@@ -592,6 +592,9 @@
               <option value="gramsDesc">คงเหลือมากสุด</option>
             </select>
           </div>
+
+          <!-- Collection Tag Filter Bar -->
+          <div id="invTagFilterBar" class="hidden flex flex-wrap items-center gap-1.5"></div>
 
           <!-- Inventory Cards -->
           <div id="inventoryList" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
@@ -977,8 +980,11 @@
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 class="text-sm font-extrabold">บันทึกภาพแก้วที่ชง (Matcha Photo Journal)</h2>
-                <p class="text-xs" style="color: var(--text-secondary);">อัปโหลดรูปสีผงชา ฟองมัทฉะ หรือแก้วที่ชงเอง (ย่อขนาดอัตโนมัติและเก็บใน IndexedDB)</p>
+                <p class="text-xs" style="color: var(--text-secondary);">อัปโหลดรูปสีผงชา ฟองมัทฉะ หรือแก้วที่ชงเอง (เก็บใน IndexedDB &amp; ซิงค์ขึ้น Cloud อัตโนมัติเมื่อเชื่อมต่อ)</p>
               </div>
+              <button id="btnSyncPhotosNow" type="button" class="px-3 py-1.5 rounded-xl surface-card text-[11px] font-bold hover:opacity-85 transition shrink-0">
+                ☁️ ซิงค์รูปภาพ
+              </button>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 text-xs items-end">
               <div class="sm:col-span-4">
@@ -1088,6 +1094,17 @@
 
         <!-- ==================== TAB 6: STRATEGY & SETTINGS ==================== -->
         <section id="tab-strategy" class="tab-panel hidden space-y-5">
+          <!-- Aesthetic Color Theme Palette Picker -->
+          <div class="surface-card rounded-2xl p-5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="text-sm font-extrabold">🎨 ธีมสีสตูดิโอ (Aesthetic Color Themes)</h2>
+                <p class="text-xs" style="color: var(--text-secondary);">เลือกโทนสีที่ชอบ รองรับทั้งโหมดสว่างและโหมดมืด ซิงค์ข้ามเครื่องอัตโนมัติ</p>
+              </div>
+            </div>
+            <div id="themePalettePicker" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5"></div>
+          </div>
+
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <!-- Cost Formula Settings -->
             <div class="surface-card rounded-2xl p-5 space-y-4">
@@ -1283,11 +1300,11 @@ create policy "allow_room_sync" on public.eve_matcha_sync
           <select id="qbDrinkSelect" class="input-clean w-full rounded-xl px-3 py-2 font-semibold"></select>
         </div>
         <div class="grid grid-cols-2 gap-2.5">
-          <div>
+          <div class="min-w-0">
             <label class="block font-semibold mb-1">วันที่ชง (ลงย้อนหลังได้)</label>
-            <input id="qbDateInput" type="date" class="input-clean w-full rounded-xl px-3 py-2 font-mono-num" />
+            <input id="qbDateInput" type="date" class="input-clean w-full min-w-0 max-w-full rounded-xl px-3 py-2 font-mono-num" />
           </div>
-          <div>
+          <div class="min-w-0">
             <label class="block font-semibold mb-1">จำนวนแก้ว</label>
             <div class="flex items-center gap-1.5">
               <button type="button" data-qb-cups="1" class="cup-chip flex-1 py-2 text-center active">1 แก้ว</button>
@@ -1376,11 +1393,11 @@ create policy "allow_room_sync" on public.eve_matcha_sync
             <option value="Other">Other</option>
           </select>
         </div>
-        <div>
+        <div class="min-w-0">
           <label class="block font-semibold mb-1">วันหมดอายุ (BBF)</label>
-          <input id="mBbf" type="date" class="input-clean w-full rounded-xl px-3 py-2 font-mono-num" />
+          <input id="mBbf" type="date" class="input-clean w-full min-w-0 max-w-full rounded-xl px-3 py-2 font-mono-num" />
         </div>
-        <div>
+        <div class="min-w-0">
           <label class="block font-semibold mb-1">สถานะกระปุก</label>
           <select id="mStatus" class="input-clean w-full rounded-xl px-3 py-2">
             <option value="freezer">🧊 ยังไม่เปิด (ช่องฟรีซ • เก็บได้ 1 ปี)</option>
@@ -1392,6 +1409,11 @@ create policy "allow_room_sync" on public.eve_matcha_sync
         <div class="sm:col-span-2">
           <label class="block font-semibold mb-1">หมายเหตุ</label>
           <input id="mNote" type="text" placeholder="โค้ดส่วนลด / ของแถม" class="input-clean w-full rounded-xl px-3 py-2" />
+        </div>
+        <div class="sm:col-span-2 space-y-1.5">
+          <label class="block font-semibold">🏷️ แท็ก &amp; คอลเลกชัน (เลือกหรือพิมพ์เพิ่ม คั่นด้วย ,)</label>
+          <div id="mPresetTagChips" class="flex flex-wrap gap-1.5"></div>
+          <input id="mTagsInput" type="text" placeholder="เช่น daily-latte, nutty, ซื้อซ้ำ..." class="input-clean w-full rounded-xl px-3 py-2" />
         </div>
       </div>
 
@@ -1468,8 +1490,8 @@ create policy "allow_room_sync" on public.eve_matcha_sync
   </div>
 
   <!-- ==================== MODAL: CONFIRMATION ==================== -->
-  <div id="confirmModal" role="dialog" aria-modal="true" aria-labelledby="confirmMessage" class="fixed inset-0 z-50 hidden bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4">
-    <div class="surface-card rounded-2xl w-full max-w-sm p-5 space-y-4">
+  <div id="confirmModal" role="dialog" aria-modal="true" aria-labelledby="confirmMessage" class="modal-backdrop-safe fixed inset-0 z-50 hidden bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="surface-card rounded-2xl w-full max-w-sm max-h-[88dvh] overflow-y-auto p-5 space-y-4">
       <div id="confirmMessage" class="text-sm font-bold"></div>
       <div class="flex justify-end gap-2">
         <button id="btnConfirmCancel" type="button" class="px-4 py-2 rounded-xl surface-card text-xs font-bold">ยกเลิก</button>
@@ -1514,9 +1536,9 @@ create policy "allow_room_sync" on public.eve_matcha_sync
             <option value="Other">Other</option>
           </select>
         </div>
-        <div>
+        <div class="min-w-0">
           <label class="block font-semibold mb-1">BBF ล็อตใหม่</label>
-          <input id="rsBbf" type="date" class="input-clean w-full rounded-xl px-3 py-2 font-mono-num" />
+          <input id="rsBbf" type="date" class="input-clean w-full min-w-0 max-w-full rounded-xl px-3 py-2 font-mono-num" />
         </div>
         <div class="col-span-2">
           <label class="block font-semibold mb-1">หมายเหตุ (เช่น โค้ดลด / ร้านที่ซื้อ)</label>
@@ -1792,7 +1814,7 @@ create policy "allow_room_sync" on public.eve_matcha_sync
         </button>
 
         <p class="text-[11px] leading-relaxed px-1" style="color: var(--text-secondary);">
-          ⚡ <strong>ทำงานอัตโนมัติ:</strong> ทุกครั้งที่ชงมัทฉะหรือแก้ไขคลัง ระบบจะส่งขึ้น Cloud ภายใน 1.5 วิ และดึงข้อมูลล่าสุดให้อัตโนมัติเมื่อเปิดอีกเครื่อง (รูป Photo Journal เก็บในเครื่องแต่ละเครื่องเพื่อความเร็ว)
+          ⚡ <strong>ทำงานอัตโนมัติ:</strong> ทุกครั้งที่ชงมัทฉะหรือแก้ไขคลัง ระบบจะส่งขึ้น Cloud ภายใน 1.5 วิ และดึงข้อมูลล่าสุดให้อัตโนมัติเมื่อเปิดอีกเครื่อง (รวมถึงซิงค์รูป Photo Journal ข้ามเครื่องอัตโนมัติสูงสุด 24 รูป)
         </p>
 
         <div class="grid grid-cols-2 gap-2">
@@ -1807,7 +1829,7 @@ create policy "allow_room_sync" on public.eve_matcha_sync
   </div>
 
   <!-- Toast Notification -->
-  <div id="toastBox" class="fixed bottom-5 right-5 z-50 pointer-events-none space-y-2 max-w-sm"></div>
+  <div id="toastBox" class="fixed bottom-5 right-5 z-[60] pointer-events-none space-y-2 max-w-sm"></div>
 
   <!-- Modular App Scripts -->
   <script src="/src/engine.js"></script>

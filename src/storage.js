@@ -9,7 +9,14 @@
     if (typeof indexedDB === 'undefined') {
       return Promise.resolve(null);
     }
-    dbPromise = new Promise((resolve) => {
+    const pending = new Promise((resolve) => {
+      let settled = false;
+      const fail = () => {
+        if (settled) return;
+        settled = true;
+        if (dbPromise === pending) dbPromise = null;
+        resolve(null);
+      };
       try {
         const req = indexedDB.open(DB_NAME, DB_VERSION);
         req.onupgradeneeded = () => {
@@ -18,19 +25,39 @@
             db.createObjectStore(PHOTO_STORE, { keyPath: 'id' });
           }
         };
-        req.onsuccess = () => resolve(req.result);
-        req.onerror = () => resolve(null);
+        req.onsuccess = () => {
+          if (settled) return;
+          settled = true;
+          const db = req.result;
+          db.onclose = () => {
+            if (dbPromise === pending) dbPromise = null;
+          };
+          db.onversionchange = () => {
+            try { db.close(); } catch (e) {}
+            if (dbPromise === pending) dbPromise = null;
+          };
+          resolve(db);
+        };
+        req.onerror = fail;
+        req.onblocked = fail;
       } catch (e) {
-        resolve(null);
+        fail();
       }
     });
-    return dbPromise;
+    dbPromise = pending;
+    return pending;
   }
 
   async function loadAllPhotos() {
     const db = await openMediaDb();
     if (!db) return null;
     return new Promise((resolve) => {
+      let settled = false;
+      const done = (val) => {
+        if (settled) return;
+        settled = true;
+        resolve(val);
+      };
       try {
         const tx = db.transaction(PHOTO_STORE, 'readonly');
         const store = tx.objectStore(PHOTO_STORE);
@@ -38,11 +65,13 @@
         req.onsuccess = () => {
           const list = Array.isArray(req.result) ? req.result : [];
           list.sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0) || String(b.id || '').localeCompare(String(a.id || '')));
-          resolve(list);
+          done(list);
         };
-        req.onerror = () => resolve(null);
+        req.onerror = () => done(null);
+        tx.onerror = () => done(null);
+        tx.onabort = () => done(null);
       } catch (e) {
-        resolve(null);
+        done(null);
       }
     });
   }
@@ -51,13 +80,20 @@
     const db = await openMediaDb();
     if (!db) return { ok: false, fallback: true };
     return new Promise((resolve) => {
+      let settled = false;
+      const done = (val) => {
+        if (settled) return;
+        settled = true;
+        resolve(val);
+      };
       try {
         const tx = db.transaction(PHOTO_STORE, 'readwrite');
         tx.objectStore(PHOTO_STORE).put({ createdAt: Date.now(), ...photo });
-        tx.oncomplete = () => resolve({ ok: true });
-        tx.onerror = () => resolve({ ok: false, error: tx.error });
+        tx.oncomplete = () => done({ ok: true });
+        tx.onerror = () => done({ ok: false, error: tx.error });
+        tx.onabort = () => done({ ok: false, error: tx.error || new Error('Transaction aborted') });
       } catch (e) {
-        resolve({ ok: false, error: e });
+        done({ ok: false, error: e });
       }
     });
   }
@@ -66,13 +102,20 @@
     const db = await openMediaDb();
     if (!db) return { ok: false, fallback: true };
     return new Promise((resolve) => {
+      let settled = false;
+      const done = (val) => {
+        if (settled) return;
+        settled = true;
+        resolve(val);
+      };
       try {
         const tx = db.transaction(PHOTO_STORE, 'readwrite');
         tx.objectStore(PHOTO_STORE).delete(id);
-        tx.oncomplete = () => resolve({ ok: true });
-        tx.onerror = () => resolve({ ok: false, error: tx.error });
+        tx.oncomplete = () => done({ ok: true });
+        tx.onerror = () => done({ ok: false, error: tx.error });
+        tx.onabort = () => done({ ok: false, error: tx.error || new Error('Transaction aborted') });
       } catch (e) {
-        resolve({ ok: false, error: e });
+        done({ ok: false, error: e });
       }
     });
   }
@@ -82,6 +125,12 @@
     if (!db) return { ok: false, fallback: true };
     const list = Array.isArray(photos) ? photos : [];
     return new Promise((resolve) => {
+      let settled = false;
+      const done = (val) => {
+        if (settled) return;
+        settled = true;
+        resolve(val);
+      };
       try {
         const tx = db.transaction(PHOTO_STORE, 'readwrite');
         const store = tx.objectStore(PHOTO_STORE);
@@ -92,10 +141,11 @@
             store.put({ createdAt: p.createdAt || (now - idx), ...p });
           }
         });
-        tx.oncomplete = () => resolve({ ok: true });
-        tx.onerror = () => resolve({ ok: false, error: tx.error });
+        tx.oncomplete = () => done({ ok: true });
+        tx.onerror = () => done({ ok: false, error: tx.error });
+        tx.onabort = () => done({ ok: false, error: tx.error || new Error('Transaction aborted') });
       } catch (e) {
-        resolve({ ok: false, error: e });
+        done({ ok: false, error: e });
       }
     });
   }

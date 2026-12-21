@@ -1,6 +1,9 @@
 (function (root) {
+  let _normalizeIdSeq = 0;
+
   function safeNum(v, fb = 0) {
-    if (v === '' || v === null || v === undefined) return fb;
+    if (v === null || v === undefined || typeof v === 'boolean' || typeof v === 'symbol' || typeof v === 'object') return fb;
+    if (typeof v === 'string' && v.trim() === '') return fb;
     const n = Number(v);
     return Number.isFinite(n) ? n : fb;
   }
@@ -32,9 +35,19 @@
   }
 
   function formatLocalIsoDate(dateObj) {
-    const d = dateObj instanceof Date ? dateObj : new Date(dateObj ?? Date.now());
-    if (Number.isNaN(d.getTime())) return '';
-    const y = d.getFullYear();
+    let d;
+    if (dateObj instanceof Date) {
+      d = dateObj;
+    } else if (typeof dateObj === 'string') {
+      d = parseLocalDate(dateObj);
+      if (!d) return '';
+    } else if (dateObj === null || dateObj === undefined) {
+      d = new Date();
+    } else {
+      d = new Date(dateObj);
+    }
+    if (!d || Number.isNaN(d.getTime())) return '';
+    const y = String(d.getFullYear()).padStart(4, '0');
     const m = String(d.getMonth() + 1).padStart(2, '0');
     const day = String(d.getDate()).padStart(2, '0');
     return `${y}-${m}-${day}`;
@@ -42,17 +55,45 @@
 
   function parseLocalDate(dateStr) {
     if (!dateStr) return null;
+    if (dateStr instanceof Date) {
+      return Number.isNaN(dateStr.getTime()) ? null : new Date(dateStr.getTime());
+    }
     const s = String(dateStr).trim();
+    if (!s) return null;
     const m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
     if (m) {
-      return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+      const y = Number(m[1]);
+      const mo = Number(m[2]);
+      const da = Number(m[3]);
+      const d = new Date(y, mo - 1, da);
+      if (d.getFullYear() !== y || d.getMonth() !== mo - 1 || d.getDate() !== da) return null;
+      return d;
     }
     const d = new Date(s);
     return Number.isNaN(d.getTime()) ? null : d;
   }
 
+  function toValidDate(val) {
+    if (val instanceof Date) {
+      return Number.isNaN(val.getTime()) ? new Date() : new Date(val.getTime());
+    }
+    if (typeof val === 'string' && val.trim()) {
+      const parsed = parseLocalDate(val);
+      if (parsed) return parsed;
+    }
+    if (typeof val === 'number' && Number.isFinite(val)) {
+      const d = new Date(val);
+      if (!Number.isNaN(d.getTime())) return d;
+    }
+    return new Date();
+  }
+
   function addMonthsLocalIsoDate(months = 6, baseDate = new Date()) {
-    const d = new Date(baseDate.getFullYear(), baseDate.getMonth() + safeNum(months, 6), baseDate.getDate());
+    const base = toValidDate(baseDate);
+    const mDelta = Math.trunc(safeNum(months, 6));
+    const targetFirst = new Date(base.getFullYear(), base.getMonth() + mDelta, 1);
+    const lastDayOfTargetMonth = new Date(targetFirst.getFullYear(), targetFirst.getMonth() + 1, 0).getDate();
+    const d = new Date(targetFirst.getFullYear(), targetFirst.getMonth(), Math.min(base.getDate(), lastDayOfTargetMonth));
     return formatLocalIsoDate(d);
   }
 
@@ -97,7 +138,7 @@
   }
 
   function calcPortfolioMetrics(items, settings) {
-    const list = Array.isArray(items) ? items : [];
+    const list = (Array.isArray(items) ? items : []).filter((m) => m && typeof m === 'object');
     const cfg = settings || {};
     const gramsPerCup = Math.max(0.5, safeNum(cfg.gramsPerCup, 4));
     const milkCost = Math.max(0, safeNum(cfg.milkCostThb, 12.06));
@@ -164,7 +205,8 @@
     const grams = Math.max(0, safeNum(inp.grams, 0)) + Math.max(0, safeNum(inp.freeGrams, 0));
     const netPrice = Math.max(0, listPrice - discount - cashback + shipping);
     const perGram = grams > 0 ? netPrice / grams : 0;
-    const avg = Math.max(0, safeNum(portfolioAvgPerGram, 10.10));
+    const rawAvg = safeNum(portfolioAvgPerGram, 0);
+    const avg = rawAvg > 0 ? rawAvg : 10.10;
     const diff = perGram - avg;
     const gCup = Math.max(0.5, safeNum(settings?.gramsPerCup, 4));
     const usucha = perGram * gCup;
@@ -177,7 +219,7 @@
     else verdict = 'สูงกว่าค่าเฉลี่ยพอร์ต';
     return {
       netPrice: Number(netPrice.toFixed(2)),
-      totalGrams: grams,
+      totalGrams: Number(grams.toFixed(2)),
       perGram: Number(perGram.toFixed(2)),
       diffVsAvg: Number(diff.toFixed(2)),
       usucha: Number(usucha.toFixed(2)),
@@ -215,16 +257,103 @@
     return Number(avg.toFixed(2));
   }
 
+  const MATCHA_PRESET_TAGS = [
+    { id: 'daily-latte', labelTh: 'ลาเต้ประจำวัน', labelEn: 'Daily Latte', emoji: '🥛' },
+    { id: 'ceremonial', labelTh: 'เกรดพิธีการ', labelEn: 'Ceremonial', emoji: '🏯' },
+    { id: 'nutty', labelTh: 'โทนถั่ว', labelEn: 'Nutty', emoji: '🥜' },
+    { id: 'umami', labelTh: 'อูมามิ', labelEn: 'Umami', emoji: '🌿' },
+    { id: 'first-flush', labelTh: 'เก็บเกี่ยวแรก', labelEn: 'First Flush', emoji: '🌱' },
+    { id: 'gift', labelTh: 'ของฝาก/พิเศษ', labelEn: 'Gift / Special', emoji: '🎁' },
+    { id: 'single-cultivar', labelTh: 'สายพันธุ์เดี่ยว', labelEn: 'Single Cultivar', emoji: '✨' },
+    { id: 'reorder', labelTh: 'ซื้อซ้ำแน่นอน', labelEn: 'Must Reorder', emoji: '🔁' }
+  ];
+
+  const PRESET_TAG_ID_SET = new Set(MATCHA_PRESET_TAGS.map((t) => t.id));
+
+  const MATCHA_THEMES = [
+    { id: 'kyoto', nameTh: 'เกียวโต (Kyoto)', nameEn: 'Kyoto Emerald', swatchPrimary: '#1A3628', swatchAccent: '#C59B5F' },
+    { id: 'sakura', nameTh: 'ซากุระอุจิ (Sakura)', nameEn: 'Uji Sakura', swatchPrimary: '#7A3B52', swatchAccent: '#D48A9B' },
+    { id: 'hojicha', nameTh: 'โฮจิฉะคั่ว (Hojicha)', nameEn: 'Roasted Hojicha', swatchPrimary: '#5C3A21', swatchAccent: '#D29B52' },
+    { id: 'midnight', nameTh: 'มิดไนท์ (Midnight)', nameEn: 'Kyoto Midnight', swatchPrimary: '#1B3B4B', swatchAccent: '#5EEAD4' }
+  ];
+
+  function normalizeTags(raw) {
+    let parts = [];
+    if (Array.isArray(raw)) {
+      parts = raw;
+    } else if (typeof raw === 'string') {
+      parts = raw.split(/[,،、\n]+/);
+    } else {
+      return [];
+    }
+    const out = [];
+    const seen = new Set();
+    for (let i = 0; i < parts.length; i++) {
+      const entry = parts[i];
+      if (entry === null || entry === undefined || typeof entry === 'object' || typeof entry === 'boolean') continue;
+      let cleaned = String(entry)
+        .replace(/<[^>]*>/g, '')
+        .replace(/[<>"'`;\\{}\[\]\u0000-\u001F\u007F]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (!cleaned) continue;
+      cleaned = Array.from(cleaned).slice(0, 24).join('').trim();
+      if (!cleaned) continue;
+      const lower = cleaned.toLowerCase();
+      if (seen.has(lower)) continue;
+      seen.add(lower);
+      out.push(PRESET_TAG_ID_SET.has(lower) ? lower : cleaned);
+      if (out.length >= 8) break;
+    }
+    return out;
+  }
+
+  function filterInventoryByTag(items, tag) {
+    const list = (Array.isArray(items) ? items : []).filter((m) => m && typeof m === 'object');
+    if (tag === null || tag === undefined) return list.slice();
+    const rawTag = String(tag).trim();
+    if (!rawTag || rawTag.toUpperCase() === 'ALL') return list.slice();
+    const normalized = normalizeTags([rawTag])[0];
+    if (!normalized) return [];
+    const targetLower = normalized.toLowerCase();
+    return list.filter((m) => normalizeTags(m.tags).some((t) => t.toLowerCase() === targetLower));
+  }
+
+  function calcTagCounts(items) {
+    const list = (Array.isArray(items) ? items : []).filter((m) => m && typeof m === 'object');
+    const countsByKey = new Map();
+    const displayByKey = new Map();
+    list.forEach((m) => {
+      const tags = normalizeTags(m.tags);
+      tags.forEach((t) => {
+        const key = t.toLowerCase();
+        if (!displayByKey.has(key)) displayByKey.set(key, t);
+        countsByKey.set(key, (countsByKey.get(key) || 0) + 1);
+      });
+    });
+    const sorted = Array.from(countsByKey.entries()).sort((a, b) => {
+      if (b[1] !== a[1]) return b[1] - a[1];
+      return displayByKey.get(a[0]).localeCompare(displayByKey.get(b[0]));
+    });
+    const result = {};
+    sorted.forEach(([key, count]) => {
+      result[displayByKey.get(key)] = count;
+    });
+    return result;
+  }
+
   function normalizeInventoryItem(item) {
     const raw = item && typeof item === 'object' ? item : {};
     const grams = Math.max(0, safeNum(raw.grams, 0));
     const initialGrams = Math.max(grams, safeNum(raw.initialGrams, grams));
     const paidThb = Math.max(0, safeNum(raw.paidThb, 0));
     const t = raw.tasting && typeof raw.tasting === 'object' ? raw.tasting : {};
+    const clampAxis = (v) => Math.max(0, Math.min(5, safeNum(v, 0)));
+    const cleanName = String(raw.name ?? '').trim() || 'Matcha';
     return {
       ...raw,
-      id: raw.id || 'm_' + Date.now(),
-      name: String(raw.name || 'Matcha').trim(),
+      id: raw.id || `m_${Date.now()}_${++_normalizeIdSeq}`,
+      name: cleanName,
       tier: ['Daily Driver', 'Mid-Premium', 'Tasting / Special'].includes(raw.tier) ? raw.tier : 'Daily Driver',
       origin: raw.origin || 'Blend/Other',
       channel: raw.channel || 'Shopee',
@@ -235,12 +364,13 @@
       status: grams <= 0 ? 'empty' : (['freezer', 'sealed', 'opened', 'empty'].includes(raw.status) ? raw.status : 'sealed'),
       openedAt: raw.openedAt || null,
       note: String(raw.note || ''),
+      tags: normalizeTags(raw.tags),
       tasting: {
-        aroma: safeNum(t.aroma, 0),
-        umami: safeNum(t.umami, 0),
-        sweetness: safeNum(t.sweetness, 0),
-        bitterness: safeNum(t.bitterness, 0),
-        aftertaste: safeNum(t.aftertaste, 0),
+        aroma: clampAxis(t.aroma),
+        umami: clampAxis(t.umami),
+        sweetness: clampAxis(t.sweetness),
+        bitterness: clampAxis(t.bitterness),
+        aftertaste: clampAxis(t.aftertaste),
         bestDrink: t.bestDrink || 'Matcha Latte',
         note: String(t.note || '')
       }
@@ -248,25 +378,30 @@
   }
 
   function migrateMatchaBackup(parsed) {
-    if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.inventory)) {
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || !Array.isArray(parsed.inventory)) {
       throw new Error('Invalid Matcha backup format: missing inventory array');
     }
+    const isPlainObj = (v) => Boolean(v && typeof v === 'object' && !Array.isArray(v));
+    const filterObjArray = (arr) => arr.filter(isPlainObj);
+    const rawVer = parsed._meta && typeof parsed._meta === 'object' ? parsed._meta.schemaVersion : parsed.schemaVersion;
     return {
-      schemaVersion: safeNum(parsed._meta?.schemaVersion, 1),
-      inventory: parsed.inventory.map(normalizeInventoryItem),
-      recipes: Array.isArray(parsed.recipes) ? parsed.recipes : null,
-      settings: parsed.settings && typeof parsed.settings === 'object' ? parsed.settings : null,
-      brewLogs: Array.isArray(parsed.brewLogs) ? parsed.brewLogs : [],
-      notes: Array.isArray(parsed.notes) ? parsed.notes : null,
-      favorites: parsed.favorites && typeof parsed.favorites === 'object' ? parsed.favorites : null,
-      wishlist: Array.isArray(parsed.wishlist) ? parsed.wishlist : null,
-      photos: Array.isArray(parsed.photos) ? parsed.photos : null
+      schemaVersion: Math.max(1, Math.trunc(safeNum(rawVer, 1))),
+      inventory: filterObjArray(parsed.inventory).map(normalizeInventoryItem),
+      recipes: Array.isArray(parsed.recipes) ? filterObjArray(parsed.recipes) : null,
+      settings: isPlainObj(parsed.settings) ? parsed.settings : null,
+      brewLogs: Array.isArray(parsed.brewLogs) ? filterObjArray(parsed.brewLogs) : [],
+      notes: Array.isArray(parsed.notes) ? parsed.notes.filter((n) => typeof n === 'string' && n.trim() !== '') : null,
+      favorites: isPlainObj(parsed.favorites) ? parsed.favorites : null,
+      wishlist: Array.isArray(parsed.wishlist) ? filterObjArray(parsed.wishlist) : null,
+      photos: Array.isArray(parsed.photos) ? filterObjArray(parsed.photos) : null
     };
   }
 
   function calcDailyCaffeine(todayGrams, capMg = 300, cutoffHour = 15, currentHour = 12) {
     const g = Math.max(0, safeNum(todayGrams, 0));
     const cap = Math.max(50, safeNum(capMg, 300));
+    const hour = safeNum(currentHour, 12);
+    const cutoff = safeNum(cutoffHour, 15);
     const caffeineMg = Math.round(g * 32);
     const theanineMg = Math.round(g * 20);
     const pct = Math.min(100, Math.round((caffeineMg / cap) * 100));
@@ -275,7 +410,7 @@
     if (caffeineMg >= cap) {
       status = 'over';
       label = '🔴 ถึงเพดานคาเฟอีนวันนี้แล้ว';
-    } else if (currentHour >= safeNum(cutoffHour, 15)) {
+    } else if (hour >= cutoff) {
       status = 'late';
       label = '🟡 เลยเวลาแนะนำ (ระวังนอนหลับยาก)';
     } else if (caffeineMg >= cap * 0.75) {
@@ -478,46 +613,58 @@
 
   function applyRestockLot(item, lot = {}) {
     const base = normalizeInventoryItem(item);
-    const addGrams = Math.max(0, safeNum(lot.addGrams, 0));
-    const addPaid = Math.max(0, safeNum(lot.addPaidThb, 0));
+    const l = lot && typeof lot === 'object' ? lot : {};
+    const addGrams = Math.max(0, safeNum(l.addGrams, 0));
+    const addPaid = Math.max(0, safeNum(l.addPaidThb, 0));
     if (addGrams <= 0) {
       throw new Error('Restock grams must be greater than 0');
     }
     const prevPerGram = base.initialGrams > 0 ? base.paidThb / base.initialGrams : 0;
     const lotPerGram = addPaid / addGrams;
-    const history = Array.isArray(base.purchaseHistory) && base.purchaseHistory.length
-      ? [...base.purchaseHistory]
-      : [{
-          date: base.createdAt || formatLocalIsoDate(new Date()),
-          grams: base.initialGrams,
-          paidThb: base.paidThb,
-          perGram: Number(prevPerGram.toFixed(2)),
-          channel: base.channel || 'Shopee',
-          note: 'ล็อตแรก'
-        }];
+    const existingHistory = Array.isArray(base.purchaseHistory)
+      ? base.purchaseHistory.filter((h) => h && typeof h === 'object')
+      : [];
+    const history = existingHistory.length
+      ? [...existingHistory]
+      : (base.initialGrams > 0 || base.paidThb > 0
+          ? [{
+              date: base.createdAt || formatLocalIsoDate(new Date()),
+              grams: base.initialGrams,
+              paidThb: base.paidThb,
+              perGram: Number(prevPerGram.toFixed(2)),
+              channel: base.channel || 'Shopee',
+              note: 'ล็อตแรก'
+            }]
+          : []);
+
+    const lotDate = String(l.date || '').trim() || formatLocalIsoDate(new Date());
+    const lotChannel = String(l.channel || '').trim() || base.channel || 'Shopee';
+    const lotBbf = String(l.bbf || '').trim() || base.bbf;
 
     history.unshift({
-      date: lot.date || formatLocalIsoDate(new Date()),
+      date: lotDate,
       grams: Number(addGrams.toFixed(2)),
       paidThb: Number(addPaid.toFixed(2)),
       perGram: Number(lotPerGram.toFixed(2)),
-      channel: lot.channel || base.channel || 'Shopee',
-      note: String(lot.note || '').trim()
+      channel: lotChannel,
+      note: String(l.note || '').trim()
     });
 
     const nextGrams = Number((base.grams + addGrams).toFixed(2));
     const nextInitialGrams = Number((base.initialGrams + addGrams).toFixed(2));
     const nextPaid = Number((base.paidThb + addPaid).toFixed(2));
     const newPerGram = nextInitialGrams > 0 ? nextPaid / nextInitialGrams : 0;
+    const wasEmpty = base.status === 'empty';
 
     const updatedItem = {
       ...base,
       grams: nextGrams,
       initialGrams: nextInitialGrams,
       paidThb: nextPaid,
-      channel: lot.channel || base.channel,
-      bbf: lot.bbf || base.bbf,
-      status: base.status === 'empty' ? 'freezer' : base.status,
+      channel: lotChannel,
+      bbf: lotBbf,
+      status: wasEmpty ? 'freezer' : base.status,
+      openedAt: wasEmpty ? null : base.openedAt,
       purchaseHistory: history
     };
 
@@ -531,25 +678,31 @@
   }
 
   function calcTinFreshness(item, nowMs = Date.now()) {
-    if (!item) return { code: 'unknown', label: '—', daysLeft: 0 };
+    if (!item || typeof item !== 'object') return { code: 'unknown', label: '—', daysLeft: 0 };
+    const now = nowMs instanceof Date
+      ? (Number.isNaN(nowMs.getTime()) ? Date.now() : nowMs.getTime())
+      : safeNum(nowMs, Date.now());
     if (safeNum(item.grams, 0) <= 0 || item.status === 'empty') {
       return { code: 'empty', label: '⚪ หมดแล้ว', daysLeft: 0 };
     }
     if (item.status === 'freezer') {
-      const baseDate = item.bbf ? parseLocalDate(item.bbf) : new Date(nowMs);
-      const extMs = !baseDate || Number.isNaN(baseDate.getTime()) ? nowMs + 365 * 86400000 : baseDate.getTime() + 365 * 86400000;
-      const daysLeft = Math.max(0, Math.ceil((extMs - nowMs) / 86400000));
+      const baseDate = item.bbf ? parseLocalDate(item.bbf) : new Date(now);
+      const extMs = !baseDate || Number.isNaN(baseDate.getTime()) ? now + 365 * 86400000 : baseDate.getTime() + 365 * 86400000;
+      const daysLeft = Math.max(0, Math.ceil((extMs - now) / 86400000));
       return { code: 'freezer', label: `🧊 ช่องฟรีซ (เก็บได้ 1 ปี • เหลือ ~${daysLeft} วัน)`, daysLeft };
     }
     if (item.status === 'opened') {
-      const openedMs = item.openedAt ? new Date(item.openedAt).getTime() : nowMs;
-      const elapsed = Number.isNaN(openedMs) ? 0 : Math.max(0, Math.floor((nowMs - openedMs) / 86400000));
+      const parsedOpened = item.openedAt ? parseLocalDate(item.openedAt) : null;
+      const openedMs = parsedOpened ? parsedOpened.getTime() : now;
+      const elapsed = Number.isNaN(openedMs) ? 0 : Math.max(0, Math.floor((now - openedMs) / 86400000));
       const daysLeft = Math.max(0, 60 - elapsed);
       if (elapsed <= 30) return { code: 'fresh', label: `🟢 เปิดแล้ว ${elapsed} วัน (สดมาก • แช่ตู้เย็นได้ 1–2 ด.)`, daysLeft };
       if (elapsed <= 60) return { code: 'drink_soon', label: `🟡 เปิดแล้ว ${elapsed} วัน (เหลือ ${daysLeft} วันครบ 2 ด.)`, daysLeft };
       return { code: 'past_peak', label: `🔴 เปิดเกิน 2 เดือนแล้ว (${elapsed} วัน)`, daysLeft: 0 };
     }
-    return { code: 'sealed', label: '❄️ ยังไม่เปิด (ตู้เย็นธรรมดา)', daysLeft: 0 };
+    const sealedBbf = item.bbf ? parseLocalDate(item.bbf) : null;
+    const sealedDaysLeft = sealedBbf ? Math.max(0, Math.ceil((sealedBbf.getTime() - now) / 86400000)) : 0;
+    return { code: 'sealed', label: '❄️ ยังไม่เปิด (ตู้เย็นธรรมดา)', daysLeft: sealedDaysLeft };
   }
 
   function buildLast30DaysHeatmap(brewLogs, todayDate = new Date()) {
@@ -557,12 +710,13 @@
     const byDate = {};
     logs.forEach((l) => {
       if (!l || !l.date) return;
-      const key = String(l.date).slice(0, 10);
+      const key = String(l.date).trim().slice(0, 10);
       if (!byDate[key]) byDate[key] = { count: 0, grams: 0 };
       byDate[key].count += 1;
       byDate[key].grams += Math.max(0, safeNum(l.gramsUsed, 0));
     });
-    const base = new Date(todayDate.getFullYear(), todayDate.getMonth(), todayDate.getDate());
+    const safeToday = toValidDate(todayDate);
+    const base = new Date(safeToday.getFullYear(), safeToday.getMonth(), safeToday.getDate());
     const days = [];
     for (let i = 29; i >= 0; i--) {
       const d = new Date(base.getFullYear(), base.getMonth(), base.getDate() - i);
@@ -584,9 +738,13 @@
     const logs = Array.isArray(brewLogs) ? brewLogs : [];
     const dateSet = new Set();
     logs.forEach((l) => {
-      if (l && l.date) dateSet.add(String(l.date).slice(0, 10));
+      if (!l || !l.date) return;
+      const raw = String(l.date).trim().slice(0, 10);
+      const parsed = parseLocalDate(raw);
+      if (parsed) dateSet.add(formatLocalIsoDate(parsed));
     });
-    const base = new Date(todayDate.getFullYear(), todayDate.getMonth(), todayDate.getDate());
+    const safeToday = toValidDate(todayDate);
+    const base = new Date(safeToday.getFullYear(), safeToday.getMonth(), safeToday.getDate());
     const todayIso = formatLocalIsoDate(base);
     const brewedToday = dateSet.has(todayIso);
 
@@ -604,18 +762,18 @@
     const sortedDates = Array.from(dateSet).sort();
     let longestStreak = 0;
     let run = 0;
-    let prevMs = null;
+    let prevDayNum = null;
     sortedDates.forEach((iso) => {
       const d = parseLocalDate(iso);
       if (!d) return;
-      const ms = d.getTime();
-      if (prevMs !== null && Math.round((ms - prevMs) / 86400000) === 1) {
+      const dayNum = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000);
+      if (prevDayNum !== null && (dayNum - prevDayNum) === 1) {
         run++;
       } else {
         run = 1;
       }
       if (run > longestStreak) longestStreak = run;
-      prevMs = ms;
+      prevDayNum = dayNum;
     });
 
     return {
@@ -638,7 +796,7 @@
   }
 
   function calcMatchaPersona(items, settings) {
-    const list = Array.isArray(items) ? items : [];
+    const list = (Array.isArray(items) ? items : []).filter((m) => m && typeof m === 'object');
     if (!list.length) {
       return {
         titleEn: 'THE MATCHA EXPLORER',
@@ -664,11 +822,20 @@
       else otherG += g;
       if (m.tier === 'Tasting / Special') specialG += g;
     });
-    const denom = Math.max(1, totalG);
-    const yamePct = Math.round((yameG / denom) * 100);
-    const ujiPct = Math.round((ujiG / denom) * 100);
-    const otherPct = Math.max(0, 100 - yamePct - ujiPct);
-    const specialPct = Math.round((specialG / denom) * 100);
+    let yamePct = 0;
+    let ujiPct = 0;
+    let otherPct = 0;
+    let specialPct = 0;
+    if (totalG > 0) {
+      yamePct = Math.round((yameG / totalG) * 100);
+      ujiPct = Math.round((ujiG / totalG) * 100);
+      if (yamePct + ujiPct > 100) {
+        if (yamePct >= ujiPct) yamePct = 100 - ujiPct;
+        else ujiPct = 100 - yamePct;
+      }
+      otherPct = Math.max(0, 100 - yamePct - ujiPct);
+      specialPct = Math.round((specialG / totalG) * 100);
+    }
 
     let persona = {
       titleEn: 'THE DAILY RITUALIST',
@@ -704,8 +871,10 @@
         const scoreA = calcTastingOverallScore(a.tasting) || 0;
         const scoreB = calcTastingOverallScore(b.tasting) || 0;
         if (scoreB !== scoreA) return scoreB - scoreA;
-        const pgA = a.initialGrams > 0 ? a.paidThb / a.initialGrams : 0;
-        const pgB = b.initialGrams > 0 ? b.paidThb / b.initialGrams : 0;
+        const initA = Math.max(0, safeNum(a.initialGrams, safeNum(a.grams, 0)));
+        const initB = Math.max(0, safeNum(b.initialGrams, safeNum(b.grams, 0)));
+        const pgA = initA > 0 ? Math.max(0, safeNum(a.paidThb, 0)) / initA : 0;
+        const pgB = initB > 0 ? Math.max(0, safeNum(b.paidThb, 0)) / initB : 0;
         return pgB - pgA;
       })
       .slice(0, 3)
@@ -715,7 +884,7 @@
   }
 
   function pickDailyMatcha(items, mood = 'auto', rng = Math.random) {
-    const active = (Array.isArray(items) ? items : []).filter((m) => m && safeNum(m.grams, 0) > 0 && m.status !== 'empty');
+    const active = (Array.isArray(items) ? items : []).filter((m) => m && typeof m === 'object' && safeNum(m.grams, 0) > 0 && m.status !== 'empty');
     if (!active.length) return null;
 
     const nowMs = Date.now();
@@ -723,7 +892,11 @@
       const d = parseLocalDate(bbf);
       return d ? d.getTime() : nowMs + 365 * 86400000;
     };
-    const perGram = (m) => (safeNum(m.initialGrams, 0) > 0 ? safeNum(m.paidThb, 0) / safeNum(m.initialGrams, 1) : 999);
+    const perGram = (m) => {
+      const initG = Math.max(safeNum(m.grams, 0), safeNum(m.initialGrams, 0));
+      return initG > 0 ? Math.max(0, safeNum(m.paidThb, 0)) / initG : 999;
+    };
+    const getBestDrink = (m) => m.bestDrink || m.tasting?.bestDrink || 'Matcha Latte';
 
     let candidates = [...active];
     let reason = 'สุ่มจากคลังพร้อมชงของคุณวันนี้ ✨';
@@ -742,17 +915,29 @@
       reason = picked.status === 'opened'
         ? `กระปุกนี้เปิดอยู่ (${fresh.label}) แนะนำชงเคลียร์ความสดก่อน!`
         : `วันหมดอายุ BBF (${picked.bbf || '—'}) ใกล้ที่สุดในคลัง`;
-      return { item: picked, mood, reason, suggestedDrink: picked.bestDrink || 'Matcha Latte', suggestedGrams: 4 };
+      return { item: picked, mood, reason, suggestedDrink: getBestDrink(picked), suggestedGrams: 4 };
     }
 
     if (mood === 'nutty') {
-      const filtered = active.filter((m) => m.origin === 'Yame' || /ถั่ว|นัตตี้|nutty|yame|latte|ครีม/i.test(`${m.name} ${m.note || ''}`));
+      const filtered = active.filter((m) => {
+        const tags = normalizeTags(m.tags);
+        return m.origin === 'Yame'
+          || tags.includes('nutty')
+          || /ถั่ว|นัตตี้|nutty|yame|latte|ครีม/i.test(`${m.name || ''} ${m.note || ''} ${tags.join(' ')}`);
+      });
       candidates = filtered.length ? filtered : active;
       reason = 'โทนถั่วคั่วครีมมี่ หอมมัน ชงกับนมสดหรือนมโอ๊ตละมุนสุดๆ 🥜';
       suggestedDrink = 'Oat Milk Matcha Latte';
       suggestedGrams = 4;
     } else if (mood === 'umami') {
-      const filtered = active.filter((m) => m.origin === 'Uji' || m.tier === 'Tasting / Special' || /อูมามิ|umami|uji|ใส|usucha|พิธี/i.test(`${m.name} ${m.note || ''}`));
+      const filtered = active.filter((m) => {
+        const tags = normalizeTags(m.tags);
+        return m.origin === 'Uji'
+          || m.tier === 'Tasting / Special'
+          || tags.includes('umami')
+          || tags.includes('ceremonial')
+          || /อูมามิ|umami|uji|ใส|usucha|พิธี/i.test(`${m.name || ''} ${m.note || ''} ${tags.join(' ')}`);
+      });
       candidates = filtered.length ? filtered : active;
       reason = 'สายอูมามิละมุนลึก หอมสดใส เหมาะชง Usucha 80°C ดึงรสแท้ 🌿';
       suggestedDrink = 'Usucha (ชงใส)';
@@ -761,7 +946,7 @@
       candidates.sort((a, b) => perGram(a) - perGram(b));
       const picked = candidates[0];
       reason = `คุ้มค่าที่สุดในคลัง (฿${perGram(picked).toFixed(2)}/g) ชงดื่มทุกวันสบายกระเป๋า 💸`;
-      return { item: picked, mood, reason, suggestedDrink: picked.bestDrink || 'Matcha Latte', suggestedGrams: 4 };
+      return { item: picked, mood, reason, suggestedDrink: getBestDrink(picked), suggestedGrams: 4 };
     } else {
       // 'auto': prefer opened tins 2x weight so user finishes open tins naturally
       const pool = [];
@@ -775,42 +960,51 @@
 
     const r = Math.max(0, Math.min(0.999999, safeNum(typeof rng === 'function' ? rng() : Math.random(), 0)));
     const picked = candidates[Math.floor(r * candidates.length)] || active[0];
-    if (picked.bestDrink) {
-      suggestedDrink = picked.bestDrink;
-      suggestedGrams = inferDrinkType(picked.bestDrink) === 'pure' ? 2 : 4;
+    const preferredDrink = picked.bestDrink || picked.tasting?.bestDrink;
+    if (preferredDrink) {
+      suggestedDrink = preferredDrink;
+      suggestedGrams = inferDrinkType(preferredDrink) === 'pure' ? 2 : 4;
     }
     return { item: picked, mood, reason, suggestedDrink, suggestedGrams };
   }
 
   function compareTwoMatchas(itemA, itemB, settings) {
-    if (!itemA || !itemB) return null;
-    const s = settings || {};
+    if (!itemA || !itemB || typeof itemA !== 'object' || typeof itemB !== 'object') return null;
+    const s = settings && typeof settings === 'object' ? settings : {};
     const grams = Math.max(0.5, safeNum(s.gramsPerCup, 4));
-    const milkCost = (safeNum(s.milkBottleThb, 96.5) / Math.max(1, safeNum(s.milkBottleMl, 1000))) * safeNum(s.milkMlPerCup, 125);
+    const hasMilkCost = s.milkCostThb !== undefined && s.milkCostThb !== null && s.milkCostThb !== '';
+    const milkCost = hasMilkCost
+      ? Math.max(0, safeNum(s.milkCostThb, 12.06))
+      : Math.max(0, (Math.max(0, safeNum(s.milkBottleThb, 96.5)) / Math.max(1, safeNum(s.milkBottleMl, 1000))) * Math.max(0, safeNum(s.milkMlPerCup, 125)));
+
+    const clampAxis = (v) => Math.max(0, Math.min(5, safeNum(v, 0)));
 
     const summarize = (m) => {
-      const pg = safeNum(m.initialGrams, 0) > 0 ? safeNum(m.paidThb, 0) / safeNum(m.initialGrams, 1) : 0;
+      const initG = Math.max(safeNum(m.grams, 0), safeNum(m.initialGrams, 0));
+      const paid = Math.max(0, safeNum(m.paidThb, 0));
+      const pg = initG > 0 ? paid / initG : 0;
       const latteCost = pg * grams + milkCost;
       const score = calcTastingOverallScore(m.tasting);
-      const t = m.tasting || {};
-      const smoothness = t.bitterness > 0 ? Number((6 - safeNum(t.bitterness, 0)).toFixed(1)) : 0;
+      const t = m.tasting && typeof m.tasting === 'object' ? m.tasting : {};
+      const bitterness = clampAxis(t.bitterness);
+      const smoothness = score === null ? 0 : Number(Math.max(0, Math.min(5, 5 - bitterness)).toFixed(1));
       const valueIndex = score && pg > 0 ? Number(((score / pg) * 10).toFixed(2)) : null;
       return {
         id: m.id,
         name: m.name,
         origin: m.origin || '—',
         tier: m.tier || '—',
-        bestDrink: m.bestDrink || 'Matcha Latte',
+        bestDrink: m.bestDrink || t.bestDrink || 'Matcha Latte',
         perGram: Number(pg.toFixed(2)),
         latteCost: Number(latteCost.toFixed(2)),
         score,
         valueIndex,
         axes: {
-          aroma: safeNum(t.aroma, 0),
-          umami: safeNum(t.umami, 0),
-          sweetness: safeNum(t.sweetness, 0),
+          aroma: clampAxis(t.aroma),
+          umami: clampAxis(t.umami),
+          sweetness: clampAxis(t.sweetness),
           smoothness,
-          aftertaste: safeNum(t.aftertaste, 0)
+          aftertaste: clampAxis(t.aftertaste)
         }
       };
     };
@@ -839,29 +1033,31 @@
   }
 
   function generateMatchaIcs(items, nowDate = new Date()) {
-    const list = (Array.isArray(items) ? items : []).filter((m) => m && safeNum(m.grams, 0) > 0 && m.status !== 'empty');
+    const list = (Array.isArray(items) ? items : []).filter((m) => m && typeof m === 'object' && safeNum(m.grams, 0) > 0 && m.status !== 'empty');
+    const safeNow = toValidDate(nowDate);
     const pad2 = (n) => String(n).padStart(2, '0');
     const toIcsDate = (d) => `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}`;
     const toIcsUtcStamp = (d) => `${d.getUTCFullYear()}${pad2(d.getUTCMonth() + 1)}${pad2(d.getUTCDate())}T${pad2(d.getUTCHours())}${pad2(d.getUTCMinutes())}${pad2(d.getUTCSeconds())}Z`;
     const escIcs = (str) => String(str || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
 
-    const dtStamp = toIcsUtcStamp(nowDate);
+    const dtStamp = toIcsUtcStamp(safeNow);
     const events = [];
 
-    list.forEach((m) => {
+    list.forEach((m, idx) => {
+      const safeId = String(m.id || idx).replace(/[^A-Za-z0-9_-]/g, '') || `tin${idx}`;
       if (m.status === 'opened') {
-        const openedBase = m.openedAt ? new Date(m.openedAt) : nowDate;
-        const base = Number.isNaN(openedBase.getTime()) ? nowDate : openedBase;
+        const openedBase = m.openedAt ? parseLocalDate(m.openedAt) : safeNow;
+        const base = openedBase || safeNow;
         const day30 = new Date(base.getFullYear(), base.getMonth(), base.getDate() + 30);
         const day60 = new Date(base.getFullYear(), base.getMonth(), base.getDate() + 60);
         events.push({
-          uid: `matcha-open30-${m.id}-${toIcsDate(day30)}@evematchastock`,
+          uid: `matcha-open30-${safeId}-${toIcsDate(day30)}@evematchastock`,
           date: day30,
           summary: `🍵 ครบ 30 วันหลังเปิด: ${m.name}`,
           desc: `เปิดชิมครบ 1 เดือนแล้ว (เหลือ ${safeNum(m.grams, 0)}g) แนะนำรีบชงภายใน 30 วันถัดไปเพื่อให้กลิ่นหอมยังพีคอยู่`
         });
         events.push({
-          uid: `matcha-open60-${m.id}-${toIcsDate(day60)}@evematchastock`,
+          uid: `matcha-open60-${safeId}-${toIcsDate(day60)}@evematchastock`,
           date: day60,
           summary: `⚠️ ครบ 60 วันหลังเปิด: ${m.name}`,
           desc: `เปิดชิมครบ 2 เดือนแล้ว ควรชงให้หมดหรือนำไปทำเมนูลาเต้/ขนม`
@@ -873,7 +1069,7 @@
             ? new Date(bbfDate.getFullYear() + 1, bbfDate.getMonth(), bbfDate.getDate() - 14)
             : new Date(bbfDate.getFullYear(), bbfDate.getMonth(), bbfDate.getDate() - 14);
           events.push({
-            uid: `matcha-bbf-${m.id}-${toIcsDate(target)}@evematchastock`,
+            uid: `matcha-bbf-${safeId}-${toIcsDate(target)}@evematchastock`,
             date: target,
             summary: `🧊 เตรียมเปิดชิมก่อน BBF: ${m.name}`,
             desc: `${m.status === 'freezer' ? 'เก็บช่องฟรีซ (+1 ปีจาก BBF)' : 'ตู้เย็นธรรมดา'} • BBF เดิม ${m.bbf} • เหลือ ${safeNum(m.grams, 0)}g`
@@ -920,14 +1116,15 @@
   }
 
   function calcMonthlyRecap(brewLogs, inventory, settings, nowDate = new Date()) {
-    const logs = Array.isArray(brewLogs) ? brewLogs : [];
-    const cafeAvg = safeNum(settings?.cafeAvgThb, 155);
-    const curPrefix = `${nowDate.getFullYear()}-${String(nowDate.getMonth() + 1).padStart(2, '0')}`;
-    const prevDate = new Date(nowDate.getFullYear(), nowDate.getMonth() - 1, 1);
+    const logs = (Array.isArray(brewLogs) ? brewLogs : []).filter((l) => l && typeof l === 'object');
+    const safeNow = toValidDate(nowDate);
+    const cafeAvg = Math.max(0, safeNum(settings?.cafeAvgThb, 155));
+    const curPrefix = `${safeNow.getFullYear()}-${String(safeNow.getMonth() + 1).padStart(2, '0')}`;
+    const prevDate = new Date(safeNow.getFullYear(), safeNow.getMonth() - 1, 1);
     const prevPrefix = `${prevDate.getFullYear()}-${String(prevDate.getMonth() + 1).padStart(2, '0')}`;
 
-    const monthLogs = logs.filter((l) => l && String(l.date || '').startsWith(curPrefix));
-    const prevLogs = logs.filter((l) => l && String(l.date || '').startsWith(prevPrefix));
+    const monthLogs = logs.filter((l) => String(l.date || '').trim().startsWith(curPrefix));
+    const prevLogs = logs.filter((l) => String(l.date || '').trim().startsWith(prevPrefix));
 
     let totalGrams = 0;
     let totalHomeCost = 0;
@@ -939,7 +1136,7 @@
       const cost = Math.max(0, safeNum(l.costThb, 0));
       totalHomeCost += cost;
       totalSaved += Math.max(0, cafeAvg - cost);
-      const name = String(l.matchaName || 'Matcha').trim();
+      const name = String(l.matchaName || 'Matcha').trim() || 'Matcha';
       brandCounts[name] = (brandCounts[name] || 0) + 1;
     });
 
@@ -966,18 +1163,18 @@
   }
 
   function calcMatchaAchievements(inventory, brewLogs, settings, streakInfo) {
-    const inv = Array.isArray(inventory) ? inventory : [];
-    const logs = Array.isArray(brewLogs) ? brewLogs : [];
-    const cafeAvg = safeNum(settings?.cafeAvgThb, 155);
+    const inv = (Array.isArray(inventory) ? inventory : []).filter((m) => m && typeof m === 'object');
+    const logs = (Array.isArray(brewLogs) ? brewLogs : []).filter((l) => l && typeof l === 'object');
+    const cafeAvg = Math.max(0, safeNum(settings?.cafeAvgThb, 155));
     const streak = streakInfo || calcBrewStreak(logs);
 
-    const totalSaved = logs.reduce((s, l) => s + Math.max(0, cafeAvg - safeNum(l?.costThb, 0)), 0);
-    const ratedCount = inv.filter((m) => calcTastingOverallScore(m?.tasting) !== null).length;
-    const hasUji = inv.some((m) => m?.origin === 'Uji');
-    const hasYame = inv.some((m) => m?.origin === 'Yame');
+    const totalSaved = logs.reduce((s, l) => s + Math.max(0, cafeAvg - Math.max(0, safeNum(l.costThb, 0))), 0);
+    const ratedCount = inv.filter((m) => calcTastingOverallScore(m.tasting) !== null).length;
+    const hasUji = inv.some((m) => m.origin === 'Uji');
+    const hasYame = inv.some((m) => m.origin === 'Yame');
     const originsCount = (hasUji ? 1 : 0) + (hasYame ? 1 : 0);
-    const openedCount = inv.filter((m) => m?.status === 'opened' && safeNum(m?.grams, 0) > 0).length;
-    const freezerCount = inv.filter((m) => m?.status === 'freezer' && safeNum(m?.grams, 0) > 0).length;
+    const openedCount = inv.filter((m) => m.status === 'opened' && safeNum(m.grams, 0) > 0).length;
+    const freezerCount = inv.filter((m) => m.status === 'freezer' && safeNum(m.grams, 0) > 0).length;
 
     const badges = [
       {
@@ -1071,11 +1268,13 @@
     const val = safeNum(thbAmount, 0);
     const c = String(code || 'THB').toUpperCase();
     if (c === 'JPY') {
-      const thbPer100 = Math.max(0.1, safeNum(settings?.thbPer100Jpy, DEFAULT_FX.thbPer100Jpy));
+      const rawRate = safeNum(settings?.thbPer100Jpy, 0);
+      const thbPer100 = rawRate > 0 ? rawRate : DEFAULT_FX.thbPer100Jpy;
       return (val / thbPer100) * 100;
     }
     if (c === 'USD') {
-      const thbPerUsd = Math.max(0.1, safeNum(settings?.thbPerUsd, DEFAULT_FX.thbPerUsd));
+      const rawRate = safeNum(settings?.thbPerUsd, 0);
+      const thbPerUsd = rawRate > 0 ? rawRate : DEFAULT_FX.thbPerUsd;
       return val / thbPerUsd;
     }
     return val;
@@ -1085,11 +1284,13 @@
     const val = safeNum(amount, 0);
     const c = String(fromCode || 'THB').toUpperCase();
     if (c === 'JPY') {
-      const thbPer100 = Math.max(0.1, safeNum(settings?.thbPer100Jpy, DEFAULT_FX.thbPer100Jpy));
+      const rawRate = safeNum(settings?.thbPer100Jpy, 0);
+      const thbPer100 = rawRate > 0 ? rawRate : DEFAULT_FX.thbPer100Jpy;
       return Number(((val / 100) * thbPer100).toFixed(2));
     }
     if (c === 'USD') {
-      const thbPerUsd = Math.max(0.1, safeNum(settings?.thbPerUsd, DEFAULT_FX.thbPerUsd));
+      const rawRate = safeNum(settings?.thbPerUsd, 0);
+      const thbPerUsd = rawRate > 0 ? rawRate : DEFAULT_FX.thbPerUsd;
       return Number((val * thbPerUsd).toFixed(2));
     }
     return Number(val.toFixed(2));
@@ -1098,11 +1299,12 @@
   function formatMoney(thbAmount, settings = {}, decimals = null) {
     const meta = getCurrencyMeta(settings?.currency || 'THB');
     const converted = convertThbToCurrency(thbAmount, meta.code, settings);
-    const d = decimals === null
+    const d = decimals === null || decimals === undefined
       ? meta.defaultDecimals
-      : (meta.code === 'JPY' ? 0 : decimals);
-    const sign = converted < 0 ? '-' : '';
-    const absStr = Math.abs(converted).toLocaleString('en-US', {
+      : (meta.code === 'JPY' ? 0 : Math.max(0, Math.min(20, Math.trunc(safeNum(decimals, meta.defaultDecimals)))));
+    const roundedZero = Math.abs(Number(converted.toFixed(d))) === 0;
+    const sign = !roundedZero && converted < 0 ? '-' : '';
+    const absStr = (roundedZero ? 0 : Math.abs(converted)).toLocaleString('en-US', {
       minimumFractionDigits: d,
       maximumFractionDigits: d
     });
@@ -1110,25 +1312,26 @@
   }
 
   function buildStockStatsSummary(items, brewLogs, settings, streakInfo, maxRows = 8) {
-    const list = Array.isArray(items) ? items : [];
-    const logs = Array.isArray(brewLogs) ? brewLogs : [];
-    const s = settings || {};
+    const list = (Array.isArray(items) ? items : []).filter((t) => t && typeof t === 'object');
+    const logs = (Array.isArray(brewLogs) ? brewLogs : []).filter((l) => l && typeof l === 'object');
+    const s = settings && typeof settings === 'object' ? settings : {};
+    const capRows = Math.max(0, Math.trunc(safeNum(maxRows, 8)));
     const m = calcPortfolioMetrics(list, s);
     const streak = streakInfo || calcBrewStreak(logs);
     const runway = calcStockRunwayMonths(m.estCups, s.cupsPerDay || 1);
-    const cafeAvg = safeNum(s.cafeAvgThb, 155);
-    const totalSavedThb = logs.reduce((acc, l) => acc + Math.max(0, cafeAvg - safeNum(l?.costThb, m.latteCost)), 0);
+    const cafeAvg = Math.max(0, safeNum(s.cafeAvgThb, 155));
+    const totalSavedThb = logs.reduce((acc, l) => acc + Math.max(0, cafeAvg - Math.max(0, safeNum(l.costThb, m.latteCost))), 0);
     const usedPct = m.totalInitialGrams > 0
       ? Math.round((m.totalBrewedGrams / m.totalInitialGrams) * 100)
       : 0;
 
     const activeTins = list
-      .filter((t) => t && safeNum(t.grams, 0) > 0 && t.status !== 'empty')
+      .filter((t) => safeNum(t.grams, 0) > 0 && t.status !== 'empty')
       .map((t) => {
         const g = Math.max(0, safeNum(t.grams, 0));
         const initG = Math.max(g, safeNum(t.initialGrams, g));
         const pctLeft = initG > 0 ? Math.round((g / initG) * 100) : 0;
-        const perGram = initG > 0 ? safeNum(t.paidThb, 0) / initG : 0;
+        const perGram = initG > 0 ? Math.max(0, safeNum(t.paidThb, 0)) / initG : 0;
         return {
           id: t.id,
           name: String(t.name || 'Matcha'),
@@ -1139,7 +1342,8 @@
           initialGrams: Number(initG.toFixed(1)),
           pctLeft,
           perGram: Number(perGram.toFixed(2)),
-          bbf: t.bbf || ''
+          bbf: t.bbf || '',
+          tags: normalizeTags(t.tags)
         };
       })
       .sort((a, b) => {
@@ -1149,10 +1353,10 @@
         return b.grams - a.grams;
       });
 
-    const visibleTins = activeTins.slice(0, maxRows);
-    const overflowTins = activeTins.slice(maxRows);
+    const visibleTins = activeTins.slice(0, capRows);
+    const overflowTins = activeTins.slice(capRows);
     const overflowGrams = Number(overflowTins.reduce((sum, t) => sum + t.grams, 0).toFixed(1));
-    const emptyCount = list.filter((t) => !t || safeNum(t.grams, 0) <= 0 || t.status === 'empty').length;
+    const emptyCount = list.filter((t) => safeNum(t.grams, 0) <= 0 || t.status === 'empty').length;
 
     return {
       metrics: m,
@@ -1171,7 +1375,7 @@
 
   function csvCell(val, isText = true) {
     let s = val === null || val === undefined ? '' : String(val);
-    if (isText && /^[=+\-@]/.test(s)) s = `'${s}`;
+    if (isText && (/^[\s]*[=+\-@]/.test(s) || /^[\t\r]/.test(s))) s = `'${s}`;
     if (/[",\r\n]/.test(s)) {
       return `"${s.replace(/"/g, '""')}"`;
     }
@@ -1179,13 +1383,13 @@
   }
 
   function buildInventoryCsv(items, settings = {}) {
-    const list = Array.isArray(items) ? items : [];
+    const list = (Array.isArray(items) ? items : []).filter((it) => it && typeof it === 'object');
     const gPerCup = Math.max(0.5, safeNum(settings?.gramsPerCup, 4));
-    const milkCost = safeNum(settings?.milkCostThb, 12.06);
+    const milkCost = Math.max(0, safeNum(settings?.milkCostThb, 12.06));
     const headers = [
       'Brand / Model', 'Tier', 'Origin', 'Channel', 'Status',
       'Initial (g)', 'Remaining (g)', 'Brewed (g)', 'Net Paid (THB)',
-      'Cost/g (THB)', `Latte Cost ${gPerCup}g (THB)`, 'BBF', 'Overall Score', 'Notes'
+      'Cost/g (THB)', `Latte Cost ${gPerCup}g (THB)`, 'BBF', 'Overall Score', 'Notes', 'Tags'
     ];
     const rows = [headers.map((h) => csvCell(h, true)).join(',')];
     list.forEach((raw) => {
@@ -1208,24 +1412,24 @@
         csvCell(Number(latte.toFixed(2)), false),
         csvCell(m.bbf || '', true),
         csvCell(score !== null ? score : '', false),
-        csvCell(m.note || '', true)
+        csvCell(m.note || '', true),
+        csvCell((m.tags || []).join(', '), true)
       ].join(','));
     });
     return '\uFEFF' + rows.join('\r\n') + '\r\n';
   }
 
   function buildBrewLogsCsv(brewLogs) {
-    const logs = Array.isArray(brewLogs) ? brewLogs : [];
+    const logs = (Array.isArray(brewLogs) ? brewLogs : []).filter((l) => l && typeof l === 'object');
     const headers = ['Date', 'Matcha Brand', 'Drink', 'Grams Used (g)', 'Cup Cost (THB)', 'Stock Deducted'];
     const rows = [headers.map((h) => csvCell(h, true)).join(',')];
     logs.forEach((l) => {
-      if (!l) return;
       rows.push([
         csvCell(l.date || '', true),
         csvCell(l.matchaName || '', true),
         csvCell(l.drinkName || 'Matcha Latte', true),
-        csvCell(safeNum(l.gramsUsed, 0), false),
-        csvCell(safeNum(l.costThb, 0), false),
+        csvCell(Math.max(0, safeNum(l.gramsUsed, 0)), false),
+        csvCell(Math.max(0, safeNum(l.costThb, 0)), false),
         csvCell(l.noStockDeduct ? 'No' : 'Yes', true)
       ].join(','));
     });
@@ -1246,10 +1450,12 @@
 
   function generateSyncCode(prefix = 'MATCHA', rng = Math.random) {
     const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // unambiguous chars (no O/0/I/1)
+    const randFn = typeof rng === 'function' ? rng : Math.random;
     const seg = () => {
       let out = '';
       for (let i = 0; i < 4; i++) {
-        const idx = Math.floor(Math.max(0, Math.min(0.999999, rng())) * alphabet.length);
+        const r = safeNum(randFn(), 0);
+        const idx = Math.floor(Math.max(0, Math.min(0.999999, r)) * alphabet.length);
         out += alphabet[idx];
       }
       return out;
@@ -1289,6 +1495,11 @@
     formatMoney,
     MATCHA_BRAND_CATALOG,
     searchMatchaCatalog,
+    MATCHA_PRESET_TAGS,
+    MATCHA_THEMES,
+    normalizeTags,
+    filterInventoryByTag,
+    calcTagCounts,
     calcPortfolioMetrics,
     calcDealEvaluation,
     deductBrewGrams,

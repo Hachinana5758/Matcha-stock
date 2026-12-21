@@ -36,6 +36,24 @@
     '📲 คัดลอกลิงก์เชื่อม iPad / iPhone (ส่ง AirDrop / LINE)': '📲 Copy Magic Link for iPad / iPhone',
     'ทำงานอัตโนมัติ:': 'Works Automatically:',
     'ทุกครั้งที่ชงมัทฉะหรือแก้ไขคลัง ระบบจะส่งขึ้น Cloud ภายใน 1.5 วิ และดึงข้อมูลล่าสุดให้อัตโนมัติเมื่อเปิดอีกเครื่อง (รูป Photo Journal เก็บในเครื่องแต่ละเครื่องเพื่อความเร็ว)': 'Every brew or edit auto-syncs within 1.5s and pulls automatically when opening another device (Photo Journal images stay local for speed).',
+    'ทุกครั้งที่ชงมัทฉะหรือแก้ไขคลัง ระบบจะส่งขึ้น Cloud ภายใน 1.5 วิ และดึงข้อมูลล่าสุดให้อัตโนมัติเมื่อเปิดอีกเครื่อง (รวมถึงซิงค์รูป Photo Journal ข้ามเครื่องอัตโนมัติสูงสุด 24 รูป)': 'Every brew or edit auto-syncs within 1.5s and pulls automatically on your other devices (including up to 24 Photo Journal photos).',
+    'อัปโหลดรูปสีผงชา ฟองมัทฉะ หรือแก้วที่ชงเอง (เก็บใน IndexedDB & ซิงค์ขึ้น Cloud อัตโนมัติเมื่อเชื่อมต่อ)': 'Upload powder color, microfoam or cup photos (stored in IndexedDB & auto-synced to Cloud when connected)',
+    '☁️ ซิงค์รูปภาพ': '☁️ Sync Photos',
+    '☁️ ซิงค์แล้ว': '☁️ Synced',
+    '📱 ในเครื่อง': '📱 Local',
+    '🎨 ธีมสีสตูดิโอ (Aesthetic Color Themes)': '🎨 Studio Color Themes',
+    'เลือกโทนสีที่ชอบ รองรับทั้งโหมดสว่างและโหมดมืด ซิงค์ข้ามเครื่องอัตโนมัติ': 'Choose your palette — supports Light & Dark mode and auto-syncs across devices',
+    '🏷️ แท็ก & คอลเลกชัน (เลือกหรือพิมพ์เพิ่ม คั่นด้วย ,)': '🏷️ Tags & Collections (tap presets or type comma-separated)',
+    'เช่น daily-latte, nutty, ซื้อซ้ำ...': 'e.g. daily-latte, nutty, reorder...',
+    'ใช้งานอยู่': 'Active',
+    'ยังไม่มีข้อมูลช่องทางซื้อ — เพิ่มมัทฉะกระปุกแรกเพื่อเริ่มวิเคราะห์': 'No channel data yet — add your first matcha tin to see analytics',
+    'ยังไม่มีข้อมูลแหล่งปลูก': 'No origin data yet',
+    'ยังไม่มีมัทฉะในคลัง — กด "+ เพิ่มมัทฉะ" เพื่อเริ่มให้คะแนนชิม 5 ด้าน': 'No matcha in stock yet — tap "+ Add Matcha" to start 5-axis tasting',
+    'ยังไม่มีมัทฉะในคลังให้ส่งออกครับ': 'No matcha inventory to export yet',
+    'ไม่พบกระปุกมัทฉะนี้ในคลังแล้ว (อาจถูกลบออก)': 'This matcha tin is no longer in stock (may have been deleted)',
+    'กรุณาเปิดซิงค์อัตโนมัติก่อนเพื่อซิงค์รูปภาพข้ามเครื่อง': 'Enable Auto-Sync first to sync Photo Journal across devices',
+    '⚠️ ข้อมูลบน Cloud ถูกแก้ไขจากอีกเครื่องระหว่างที่เครื่องนี้แก้ไขค้างไว้ — กด "ยืนยัน" เพื่อดึงข้อมูลล่าสุดจาก Cloud หรือ "ยกเลิก" เพื่อเก็บข้อมูลในเครื่องนี้ไว้ก่อน': '⚠️ Cloud vault was updated on another device while you had unsynced edits — tap "Confirm" to pull Cloud version, or "Cancel" to keep local changes',
+    'เก็บข้อมูลในเครื่องไว้แล้ว — หากต้องการทับ Cloud กด "⬆️ ส่งเครื่องนี้ขึ้น Cloud" ในหน้าซิงค์ได้เลย': 'Kept local edits — tap "⬆️ Push This Device" in Auto-Sync modal if you want to overwrite Cloud',
     '🔄 ซิงค์ตอนนี้': '🔄 Sync Now',
     '⬆️ ส่งเครื่องนี้ขึ้น Cloud': '⬆️ Push This Device',
     '⏸ หยุดซิงค์เครื่องนี้ (ไม่ลบข้อมูลในเครื่อง)': '⏸ Disconnect This Device (Keeps Local Data)',
@@ -694,12 +712,12 @@
     [/^([\d,.]+)\s+แก้ว$/, '$1 cups'],
     [/^สูตร\s+([\d.]+)\s*g\s*\/\s*แก้ว$/, '$1g / cup'],
     [/^บันทึกชงแล้ว\s+(\d+)\s+แก้ว$/, '$1 cups logged'],
-    [/^ผง\s+([\d.]+)\s*g\s*=\s*฿([\d,.]+)$/, '$1g powder = ฿$2'],
+    [/^ผง\s+([\d.]+)\s*g\s*=\s*([฿¥$][\d,.]+)$/, '$1g powder = $2'],
     [/^([\d,.]+)\s*g\s*•\s*(\d+)\s+แบรนด์$/, '$1 g • $2 brands'],
     [/^เปิด\s+(\d+)\/(\d+)$/, 'Open $1/$2'],
     [/^เปิด\s+(\d+)\s*•\s*เก็บ\s+(\d+)$/, 'Open $1 • Sealed $2'],
     [/^หมดแล้ว\s+(\d+)\s+กระปุก$/, '$1 empty tins'],
-    [/^(\d+)\s+แบรนด์\s*•\s*฿([\d,.]+)$/, '$1 brands • ฿$2'],
+    [/^(\d+)\s+แบรนด์\s*•\s*([฿¥$][\d,.]+)$/, '$1 brands • $2'],
     [/^(\d+)\s+แก้ว\s*•\s*([\d.]+)%\s*ของคลัง$/, '$1 cups • $2% of stash'],
     [/^ชงได้อีก\s*~([\d,.]+)\s+แก้ว$/, '~$1 cups remaining'],
     [/^(\d+)\s+วัน$/, '$1 days'],
@@ -709,8 +727,9 @@
     [/^(\d+(?:\.\d+)?)\s+แก้ว$/, '$1 cup'],
     [/^ก่อน\s+(\d{1,2}:\d{2})\s*น\.$/, 'Before $1'],
     [/^30 วันล่าสุด:\s*(\d+)\s*แก้ว\s*\(([\d.]+)\s*g\)$/, 'Last 30d: $1 cups ($2g)'],
-    [/^฿([\d,.]+)\s*–\s*฿([\d,.]+)\s*\/\s*แก้ว$/, '฿$1 – ฿$2 / cup'],
-    [/^เฉลี่ย\s+฿([\d,.]+)\/g$/, 'Avg ฿$1/g'],
+    [/^([฿¥$][\d,.]+)\s*–\s*([฿¥$][\d,.]+)\s*\/\s*แก้ว$/, '$1 – $2 / cup'],
+    [/^เฉลี่ย\s+([฿¥$][\d,.]+)\/g$/, 'Avg $1/g'],
+    [/^ทั้งหมด\s*\((\d+)\)$/, 'All ($1)'],
     [/^(\d+)\s+รุ่น$/, '$1 models'],
     [/^(\d+)\s+รายการชง$/, '$1 brews'],
     [/^ชงแล้ว\s+(\d+)\s+แก้ว\s*•\s*รับเข้า\s+(\d+)\s+ล็อต$/, '$1 brews • $2 lots'],
@@ -750,8 +769,10 @@
     [/^ไม่ใส่น้ำแข็ง\s*•\s*(\d+)s$/, 'No ice • $1s'],
     [/^ดูทั้งหมด\s*\((\d+)\s*แก้ว\)$/, 'Show all ($1 cups)'],
     [/^📦\s*เติมสต็อก:\s+(.+)$/, '📦 Restock: $1'],
-    [/^คงเหลือปัจจุบัน\s+([\d,.]+)g\s*•\s*ต้นทุนเดิม\s+฿([\d,.]+)\/g$/, 'Current: $1g • Prev avg: ฿$2/g'],
+    [/^คงเหลือปัจจุบัน\s+([\d,.]+)g\s*•\s*ต้นทุนเดิม\s+([฿¥$][\d,.]+)\/g$/, 'Current: $1g • Prev avg: $2/g'],
+    [/^🟢\s*รอบนี้ถูกกว่าเดิม\s+(-?[฿¥$][\d,.]+)\/g$/, '🟢 Cheaper by $1/g'],
     [/^🟢\s*รอบนี้ถูกกว่าเดิม\s+([-\d.]+)\s*฿\/g$/, '🟢 Cheaper by $1 ฿/g'],
+    [/^🟡\s*รอบนี้แพงกว่าเดิม\s+\+([฿¥$][\d,.]+)\/g$/, '🟡 Higher by +$1/g'],
     [/^🟡\s*รอบนี้แพงกว่าเดิม\s+\+([\d.]+)\s*฿\/g$/, '🟡 Higher by +$1 ฿/g'],
     [/^ข้อมูลหลัก:\s*([\d.]+)\s*KB\s*\(([\d.]+)%\s*ของโควตา\)\s*•\s*รูปภาพใน IndexedDB:\s*(\d+)\s*รูป$/, 'Core data: $1 KB ($2% quota) • IndexedDB Photos: $3'],
     [/^ซิงค์ล่าสุด:\s*(.+)$/, 'Last synced: $1'],
@@ -764,8 +785,10 @@
     [/^แก้วที่\s+(\d+):\s*(.+)$/, (_, n, rest) => `Cup #${n}: ${translateText(rest, 'en')}`],
     [/^📅\s*ปฏิทินชงวันที่\s+(.+)$/, (_, d) => `📅 Brew Log: ${translateText(d, 'en')}`],
     [/^แนะนำแก้วนี้เลย\s*•\s*(.+)$/, 'Top Pick • $1'],
-    [/^ต้นทุนเฉลี่ยจริง\s+฿([\d,.]+)\/แก้ว$/, 'Actual avg ฿$1/cup'],
+    [/^ต้นทุนเฉลี่ยจริง\s+([฿¥$][\d,.]+)\/แก้ว$/, 'Actual avg $1/cup'],
     [/^(.+?)\s+\((\d+)\s+รายการ\s*•\s*([\d,.]+)g\)$/, '$1 ($2 tins • $3g)'],
+    [/^(.+?)\s*•\s*(\d+)\s+แก้ว\s*\(([\d.]+)g\)\s*—\s*แตะเพื่อแก้ไข$/, '$1 • $2 cups ($3g) — Tap to edit'],
+    [/^(.+?)\s*•\s*ไม่ได้ชง\s*—\s*แตะเพื่อแก้ไข$/, '$1 • No brew — Tap to edit'],
     [/^(.+?)\s*•\s*(\d+)\s+แก้ว\s*\(([\d.]+)g\)$/, '$1 • $2 cups ($3g)'],
     [/^(.+?)\s*•\s*ไม่ได้ชง$/, '$1 • No brew'],
     [/^ถูกกว่าพอร์ต\s*(.+)$/, 'Cheaper than avg $1'],
@@ -773,6 +796,8 @@
     [/^บันทึกคะแนนชิม\s+(.+?)\s+เรียบร้อยแล้ว!$/, 'Saved tasting score for $1!'],
     [/^อัปเดต\s+(.+?)\s+เรียบร้อยแล้ว$/, 'Updated $1!'],
     [/^เพิ่ม\s+(.+?)\s+เข้าคลังเรียบร้อยแล้ว!$/, 'Added $1 to stock!'],
+    [/^เพิ่ม\s+"(.+?)"\s+\(([\d,.]+)g\s*•\s*([฿¥$][\d,.]+)\)\s+เข้าช่องฟรีซแล้ว!$/, 'Added "$1" ($2g • $3) to freezer!'],
+    [/^ย้าย\s+"(.+?)"\s+\(([\d,.]+)g\s*•\s*([฿¥$][\d,.]+)\)\s+เข้าช่องฟรีซเรียบร้อยแล้ว!$/, 'Moved "$1" ($2g • $3) to freezer!'],
     [/^ลบ\s+(.+?)\s+เรียบร้อยแล้ว$/, 'Deleted $1'],
     [/^ปรับอัตราการดื่มเป็น\s+([\d.]+)\s+แก้ว\/วันแล้ว$/, 'Daily rate set to $1 cup(s)/day'],
     [/^เปิดชิม\s+(.+?)\s+\(นับความสดตู้เย็น 1–2 เดือน\)$/, 'Opened $1 (1–2 mo fridge freshness)'],
@@ -783,8 +808,8 @@
     [/^ส่งแจ้งเตือน\s+(\d+)\s+รายการเข้าปฏิทินแล้ว! 📅$/, 'Sent $1 alerts to Calendar! 📅'],
     [/^ดาวน์โหลดปฏิทินแจ้งเตือน\s+(\d+)\s+รายการ \(\.ics\) แล้ว.+$/, 'Downloaded $1 calendar alerts (.ics) — tap to add to Apple Calendar! 📅'],
     [/^ดาวน์โหลด\s+(.+?)\s+แล้ว.+$/, 'Downloaded $1!'],
-    [/^เติมสต็อก\s+(.+?)\s+\+([\d,.]+)g\s+\(เฉลี่ยใหม่ ฿([\d,.]+)\/g\)\s+แล้ว!$/, 'Restocked $1 +$2g (New avg ฿$3/g)!'],
-    [/^บันทึกชง\s+(.+?)\s+\(-([\d.]+)g • ฿([\d,.]+)\)\s+คงเหลือ\s+([\d,.]+)g$/, 'Logged $1 (-$2g • ฿$3) • $4g left'],
+    [/^เติมสต็อก\s+(.+?)\s+\+([\d,.]+)g\s+\(เฉลี่ยใหม่ ([฿¥$][\d,.]+)\/g\)\s+แล้ว!$/, 'Restocked $1 +$2g (New avg $3/g)!'],
+    [/^บันทึกชง\s+(.+?)(?:\s+(\d+)\s+แก้ว)?\s+\(-([\d.]+)g • ([฿¥$][\d,.]+)\)\s+คงเหลือ\s+([\d,.]+)g$/, (_, n, c, g, cost, rem) => `Logged ${n}${c ? ` (${c} cups)` : ''} (-${g}g • ${cost}) • ${rem}g left`],
     [/^บันทึกลงปฏิทิน\s+(\d+)\s+แก้ว\s+\((.+?)\s*•\s*ไม่ตัดสต็อก\)$/, 'Logged $1 cup(s) on $2 (calendar only)'],
     [/^ลบรายการและคืนสต็อก\s+(.+?)\s+\(\+([\d.]+)g\)\s+เรียบร้อยแล้ว$/, 'Removed & restored $1 (+$2g)'],
     [/^ลบรายการ\s+(.+?)\s+ออกจากปฏิทินแล้ว$/, 'Removed $1 from calendar'],
@@ -870,6 +895,7 @@
         .replace(/คุ้มค่าต่อรสชาติกว่า \(ดัชนี/g, 'wins on flavor-per-baht (Index')
         .replace(/ประหยัดกว่า/g, 'saves')
         .replace(/ลาเต้/g, 'Latte')
+        .replace(/—\s*แตะเพื่อแก้ไข/g, '— Tap to edit')
         .replace(/สูสีกันมาก! ลองให้คะแนนชิมครบทั้ง 2 ตัวเพื่อดูความคุ้มต่อดาว/g, 'Close match! Rate both tins to unlock flavor-value index.');
     }
     return lead + out + tail;
@@ -882,7 +908,7 @@
   function applyI18nToDom(rootEl, lang = 'th') {
     if (!rootEl || typeof document === 'undefined' || typeof document.createTreeWalker !== 'function') return;
     const isEn = lang === 'en';
-    const skipTags = { SCRIPT: 1, STYLE: 1, CODE: 1, PRE: 1 };
+    const skipTags = { SCRIPT: 1, STYLE: 1, CODE: 1, PRE: 1, CANVAS: 1 };
 
     const walker = document.createTreeWalker(rootEl, 4 /* NodeFilter.SHOW_TEXT */);
     let node;
