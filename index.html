@@ -1233,8 +1233,8 @@
             </div>
           </div>
 
-          <!-- Cloud Sync (Optional Supabase Cross-Device Sync) -->
-          <div class="surface-card rounded-2xl p-5 space-y-3">
+          <!-- Cloud Sync (Legacy manual Supabase — hidden now that built-in Upstash Redis Auto-Sync is active) -->
+          <div class="hidden surface-card rounded-2xl p-5 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 class="text-sm font-extrabold">ซิงค์ข้อมูลข้ามมือถือ–คอม (Cloud Sync — Supabase)</h2>
@@ -1853,7 +1853,7 @@ create policy "allow_room_sync" on public.eve_matcha_sync
 
       <!-- Active Connected Pane -->
       <div id="autoSyncActivePane" class="hidden space-y-3 text-xs">
-        <div class="rounded-2xl p-3.5 space-y-2" style="background-color: var(--bg-subtle);">
+        <div class="hidden rounded-2xl p-3.5 space-y-2" style="background-color: var(--bg-subtle);">
           <div class="flex items-center justify-between">
             <span class="font-bold" style="color: var(--text-secondary);">รหัสซิงค์ส่วนตัวของคุณ (เก็บไว้เป็นความลับ)</span>
           </div>
@@ -1863,19 +1863,19 @@ create policy "allow_room_sync" on public.eve_matcha_sync
           </div>
         </div>
 
-        <button id="btnAutoSyncCopyMagicLink" type="button" class="w-full py-2.5 px-4 rounded-xl gold-shimmer-btn text-xs font-extrabold transition">
+        <button id="btnAutoSyncCopyMagicLink" type="button" class="hidden w-full py-2.5 px-4 rounded-xl gold-shimmer-btn text-xs font-extrabold transition">
           📲 คัดลอกลิงก์เชื่อม iPad / iPhone (ส่ง AirDrop / LINE)
         </button>
 
         <p class="text-[11px] leading-relaxed px-1" style="color: var(--text-secondary);">
-          ⚡ <strong>ทำงานอัตโนมัติ:</strong> ทุกครั้งที่ชงมัทฉะหรือแก้ไขคลัง ระบบจะส่งขึ้น Cloud ภายใน 1.5 วิ และดึงข้อมูลล่าสุดให้อัตโนมัติเมื่อเปิดอีกเครื่อง (รวมถึงซิงค์รูป Photo Journal ข้ามเครื่องอัตโนมัติสูงสุด 24 รูป)
+          ⚡ <strong>ซิงค์อัตโนมัติ:</strong> ทุกครั้งที่ชงหรือแก้ไข ระบบส่งขึ้น Cloud และอัปเดตให้ทั้ง Mac • iPad • iPhone รวมถึงรูป Photo Journal ทันที (สูงสุด 24 รูป)
         </p>
 
         <div class="grid grid-cols-2 gap-2">
-          <button id="btnAutoSyncNow" type="button" class="py-2 rounded-xl matcha-gradient text-white text-xs font-bold hover:opacity-95 transition">🔄 ซิงค์ตอนนี้</button>
-          <button id="btnAutoSyncForcePush" type="button" class="py-2 rounded-xl surface-card text-xs font-bold hover:opacity-85 transition">⬆️ ส่งเครื่องนี้ขึ้น Cloud</button>
+          <button id="btnAutoSyncNow" type="button" class="py-2.5 rounded-xl matcha-gradient text-white text-xs font-bold hover:opacity-95 transition">🔄 ซิงค์ตอนนี้</button>
+          <button id="btnAutoSyncForcePush" type="button" class="py-2.5 rounded-xl surface-card text-xs font-bold hover:opacity-85 transition">⬆️ ส่งเครื่องนี้ขึ้น Cloud</button>
         </div>
-        <button id="btnAutoSyncDisconnect" type="button" class="w-full py-2 rounded-xl btn-danger-ghost text-[11px] font-bold">
+        <button id="btnAutoSyncDisconnect" type="button" class="hidden w-full py-2 rounded-xl btn-danger-ghost text-[11px] font-bold">
           ⏸ หยุดซิงค์เครื่องนี้ (ไม่ลบข้อมูลในเครื่อง)
         </button>
       </div>
