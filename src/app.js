@@ -45,7 +45,8 @@
     cupsPerDay: 1,
     freshnessDays: 60,
     caffeineCapMg: 300,
-    cutoffHour: 15
+    cutoffHour: 15,
+    hideEmptyTins: false
   };
 
   const DEFAULT_WISHLIST = [
@@ -210,10 +211,85 @@
   let activeTab = 'overview';
   let activeInventoryTagFilter = 'ALL';
   let selectedRecipeId = state.recipes[0]?.id || 'r1';
+  let selectedTastingMatchaId = '';
   let selectedMood = 'nutty';
   let showAllBrewLogs = false;
   let initialGramsManuallyEdited = false;
   let usingIndexedDbForPhotos = true;
+  const openModalStack = [];
+
+  function isAnyModalOpen() {
+    return openModalStack.length > 0;
+  }
+
+  function focusIntoModal(modalEl) {
+    if (!modalEl) return;
+    const focusable = modalEl.querySelector(
+      'input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])'
+    );
+    if (focusable && typeof focusable.focus === 'function') {
+      try { focusable.focus({ preventScroll: true }); } catch (e) { focusable.focus(); }
+      return;
+    }
+    if (!modalEl.hasAttribute('tabindex')) modalEl.setAttribute('tabindex', '-1');
+    if (typeof modalEl.focus === 'function') {
+      try { modalEl.focus({ preventScroll: true }); } catch (e) { modalEl.focus(); }
+    }
+  }
+
+  function openModal(id) {
+    const modalEl = document.getElementById(id);
+    if (!modalEl) return false;
+    const openerEl = (document.activeElement && document.activeElement !== document.body)
+      ? document.activeElement
+      : null;
+    const existingIdx = openModalStack.findIndex((entry) => entry.id === id);
+    if (existingIdx !== -1) {
+      openModalStack.splice(existingIdx, 1);
+    }
+    if (openModalStack.length === 0 && document.body) {
+      document.body.classList.add('overflow-hidden');
+    }
+    openModalStack.push({ id, openerEl });
+    modalEl.style.zIndex = String(50 + openModalStack.length);
+    modalEl.classList.remove('hidden');
+    if (isEn()) {
+      isApplyingLang = true;
+      try { I18N.applyI18nToDom(modalEl, 'en'); } finally { isApplyingLang = false; }
+    }
+    focusIntoModal(modalEl);
+    return true;
+  }
+
+  function closeModal(id, { restoreFocus = true } = {}) {
+    const modalEl = document.getElementById(id);
+    if (modalEl) {
+      modalEl.classList.add('hidden');
+      modalEl.style.zIndex = '';
+    }
+    if (id === 'exportPosterModal' && typeof cleanupPosterPreview === 'function') {
+      cleanupPosterPreview();
+    }
+    if (id === 'confirmModal') {
+      pendingConfirmAction = null;
+      pendingConfirmCancelAction = null;
+      conflictPromptOpen = false;
+    }
+    const idx = openModalStack.findIndex((entry) => entry.id === id);
+    let removed = null;
+    if (idx !== -1) {
+      removed = openModalStack.splice(idx, 1)[0];
+    }
+    if (openModalStack.length === 0) {
+      if (document.body) document.body.classList.remove('overflow-hidden');
+      if (restoreFocus && removed && removed.openerEl && removed.openerEl.isConnected && typeof removed.openerEl.focus === 'function') {
+        try { removed.openerEl.focus({ preventScroll: true }); } catch (e) { removed.openerEl.focus(); }
+      }
+    } else if (restoreFocus) {
+      const topEntry = openModalStack[openModalStack.length - 1];
+      focusIntoModal(document.getElementById(topEntry.id));
+    }
+  }
 
   // Timer state (timestamp-based for iOS accuracy)
   let timerTotalSec = 30;
@@ -224,6 +300,7 @@
   let sharedAudioCtx = null;
 
   let pendingConfirmAction = null;
+  let pendingConfirmCancelAction = null;
   let brewChart = null;
   let tierDonutChart = null;
   let brandCostChart = null;
@@ -338,6 +415,23 @@
   }
 
   let isApplyingLang = false;
+  function syncDynamicLang(target = null) {
+    if (!isEn() || isApplyingLang) return;
+    isApplyingLang = true;
+    try {
+      if (target && typeof target === 'string') {
+        const el = document.getElementById(target);
+        if (el) I18N.applyI18nToDom(el, 'en');
+      } else if (target && target.nodeType === 1) {
+        I18N.applyI18nToDom(target, 'en');
+      } else if (document.body) {
+        I18N.applyI18nToDom(document.body, 'en');
+      }
+    } finally {
+      isApplyingLang = false;
+    }
+  }
+
   function applyPageLanguage() {
     if (isApplyingLang) return;
     isApplyingLang = true;
@@ -452,7 +546,7 @@
     if (options.actionLabel && typeof options.onAction === 'function') {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.textContent = isEn() && options.actionLabel === 'เลิกทำ' ? 'Undo' : options.actionLabel;
+      btn.textContent = isEn() ? I18N.translateText(String(options.actionLabel), 'en') : options.actionLabel;
       btn.className = 'px-2.5 py-1 rounded-lg bg-white/20 hover:bg-white/30 text-white text-[11px] font-extrabold shrink-0 transition';
       btn.addEventListener('click', () => {
         dismiss();
@@ -465,10 +559,11 @@
     setTimeout(dismiss, options.duration || (options.actionLabel ? 6000 : 2800));
   }
 
-  function askConfirm(message, onOk) {
+  function askConfirm(message, onOk, onCancel = null) {
     document.getElementById('confirmMessage').textContent = isEn() ? I18N.translateText(String(message || ''), 'en') : String(message || '');
     pendingConfirmAction = onOk;
-    document.getElementById('confirmModal').classList.remove('hidden');
+    pendingConfirmCancelAction = onCancel;
+    openModal('confirmModal');
   }
 
   function updateBackupDot() {
@@ -615,6 +710,21 @@
         ? '☀️ บ่ายสบายๆ • ชงเติมโฟกัสสงบได้อีกแก้ว'
         : '🌙 ช่วงเย็น • แนะนำระวังคาเฟอีนก่อนนอน';
     setT('heroGreetingPill', greeting);
+
+    const repeatBtn = document.getElementById('btnRepeatLastBrew');
+    if (repeatBtn) {
+      const repeatPreset = E.getRepeatLastBrewPreset(state.brewLogs, state.inventory);
+      if (repeatPreset) {
+        repeatBtn.classList.remove('hidden');
+        repeatBtn.textContent = tr(
+          `⚡ ซ้ำแก้วล่าสุด: ${repeatPreset.matchaName} (${repeatPreset.gramsUsed}g)`,
+          `⚡ Repeat: ${repeatPreset.matchaName} (${repeatPreset.gramsUsed}g)`
+        );
+        repeatBtn.title = repeatPreset.drinkName;
+      } else {
+        repeatBtn.classList.add('hidden');
+      }
+    }
 
     setT('kpiTotalGrams', `${fmt(m.totalGrams, 0)} g`);
     setT('kpiBrandCount', `จาก ${m.brandCount} แบรนด์`);
@@ -1050,6 +1160,7 @@
     setT('invStatEmptyMeta', `หมดแล้ว ${emptyCnt} กระปุก`);
 
     // BBF Queue
+    const gCup = state.settings.gramsPerCup;
     const queue = state.inventory
       .filter((m) => (m.status === 'sealed' || m.status === 'freezer') && m.grams > 0)
       .sort((a, b) => (a.bbf || '9999').localeCompare(b.bbf || '9999'))
@@ -1061,6 +1172,8 @@
         ? queue.map((item) => {
             const d = daysUntil(item.bbf);
             const urgentCls = d <= 0 ? 'text-rose-600 dark:text-rose-400' : (d <= 45 ? 'text-amber-700 dark:text-amber-400' : '');
+            const pacing = E.calcTinConsumptionPacing(item, gCup);
+            const score = E.calcTastingOverallScore(item.tasting);
             return `
               <div class="rounded-2xl p-3.5 border flex flex-col justify-between gap-2.5" style="border-color: var(--border-hairline); background-color: var(--bg-subtle);">
                 <div>
@@ -1069,7 +1182,10 @@
                     <span class="text-[10px] font-mono-num font-bold ${urgentCls}">BBF ${esc(formatThaiDate(item.bbf))}</span>
                   </div>
                   <div class="text-xs font-extrabold mt-1.5 truncate">${esc(item.name)}</div>
-                  <div class="text-[11px] font-mono-num" style="color: var(--text-secondary);">${fmt(item.grams, 0)} g • ${esc(item.origin)}</div>
+                  <div class="flex flex-wrap items-center justify-between gap-1 mt-0.5">
+                    <span class="text-[11px] font-mono-num" style="color: var(--text-secondary);">${fmt(item.grams, 0)} g • ~${fmt(pacing.cupsLeft, 1)} แก้ว • ${esc(item.origin)}</span>
+                    ${score !== null ? `<button type="button" data-action="rate-tin" data-id="${esc(item.id)}" class="text-[10px] font-mono-num font-extrabold px-1.5 py-0.5 rounded-full badge-amber hover:opacity-85 transition" title="${esc(tr('ไปหน้าให้คะแนนชิม', 'Jump to 5-Axis Tasting'))}">★ ${score.toFixed(1)}</button>` : ''}
+                  </div>
                 </div>
                 <button type="button" data-action="toggle-open" data-id="${esc(item.id)}" class="w-full py-1.5 rounded-xl matcha-gradient text-white text-[11px] font-bold hover:opacity-95 transition">
                   เปิดชิมกระปุกนี้
@@ -1088,15 +1204,36 @@
     const tf = document.getElementById('invTierFilter')?.value || 'ALL';
     const sf = document.getElementById('invStatusFilter')?.value || 'ALL';
     const sort = document.getElementById('invSortSelect')?.value || 'costAsc';
+    const hideEmpty = Boolean(state.settings.hideEmptyTins);
+    const hideEmptyEl = document.getElementById('invHideEmptyToggle');
+    if (hideEmptyEl) hideEmptyEl.checked = hideEmpty;
 
     const tagScoped = E.filterInventoryByTag(state.inventory, activeInventoryTagFilter);
-    const list = tagScoped.filter((m) => {
+    const preEmptyList = tagScoped.filter((m) => {
       if (tf !== 'ALL' && m.tier !== tf) return false;
       if (sf !== 'ALL' && m.status !== sf) return false;
       const tagsTxt = Array.isArray(m.tags) ? m.tags.join(' ') : '';
       if (q && !`${m.name} ${m.origin} ${m.channel} ${m.note || ''} ${tagsTxt}`.toLowerCase().includes(q)) return false;
       return true;
     });
+
+    let hiddenEmptyCount = 0;
+    const list = (hideEmpty && sf === 'ALL')
+      ? preEmptyList.filter((m) => {
+          const isEmptyTin = E.safeNum(m.grams, 0) <= 0 || m.status === 'empty';
+          if (isEmptyTin) {
+            hiddenEmptyCount++;
+            return false;
+          }
+          return true;
+        })
+      : preEmptyList;
+
+    const hiddenEmptyEl = document.getElementById('invHiddenEmptyCount');
+    if (hiddenEmptyEl) {
+      hiddenEmptyEl.textContent = String(hiddenEmptyCount);
+      hiddenEmptyEl.classList.toggle('hidden', hiddenEmptyCount <= 0);
+    }
 
     const perGram = (m) => (m.initialGrams > 0 ? m.paidThb / m.initialGrams : 0);
     list.sort((a, b) => {
@@ -1106,7 +1243,6 @@
       return perGram(a) - perGram(b);
     });
 
-    const gCup = state.settings.gramsPerCup;
     const invEl = document.getElementById('inventoryList');
     if (invEl) {
       invEl.innerHTML = list.length
@@ -1115,6 +1251,13 @@
             const costCup = pg * gCup;
             const pctRem = m.initialGrams > 0 ? Math.min(100, (m.grams / m.initialGrams) * 100) : 0;
             const freshInfo = E.calcTinFreshness(m);
+            const pacing = E.calcTinConsumptionPacing(m, gCup);
+            const score = E.calcTastingOverallScore(m.tasting);
+            const paceHint = (m.status === 'opened' && pacing.cupsLeft > 0)
+              ? (pacing.isOverdue
+                  ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full badge-rose">${tr('ครบ 60 วันแล้ว', '60d+ opened')}</span>`
+                  : `<span class="text-[10px] font-mono-num font-bold px-2 py-0.5 rounded-full badge-neutral">${fmt(pacing.cupsPerWeekNeeded, 1)} ${tr('แก้ว/สัปดาห์', 'cups/wk')}</span>`)
+              : '';
             return `
               <div class="surface-card rounded-2xl p-4 space-y-3">
                 <div class="flex items-start justify-between gap-3">
@@ -1124,6 +1267,9 @@
                       <div class="flex flex-wrap items-center gap-1.5">
                         <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${tierBadgeClass(m.tier)}">${esc(m.tier)}</span>
                         <span class="text-[10px] font-semibold" style="color: var(--text-secondary);">${esc(m.origin)} • ${esc(m.channel)}</span>
+                        ${pacing.cupsLeft > 0 ? `<span class="text-[10px] font-mono-num font-bold px-2 py-0.5 rounded-full badge-emerald">~${fmt(pacing.cupsLeft, 1)} แก้ว</span>` : ''}
+                        ${paceHint}
+                        ${score !== null ? `<button type="button" data-action="rate-tin" data-id="${esc(m.id)}" class="text-[10px] font-mono-num font-extrabold px-2 py-0.5 rounded-full badge-amber hover:opacity-85 transition" title="${esc(tr('ไปหน้าให้คะแนนชิม', 'Jump to 5-Axis Tasting'))}">★ ${score.toFixed(1)}</button>` : ''}
                       </div>
                       <h3 class="text-sm font-extrabold mt-1 truncate">${esc(m.name)}</h3>
                       <div class="text-[11px] mt-0.5" style="color: var(--text-secondary);">${esc(freshInfo.label)} • BBF ${esc(formatThaiDate(m.bbf))}</div>
@@ -1174,6 +1320,7 @@
     }
 
     renderBrewActivityLog();
+    syncDynamicLang('tab-inventory');
   }
 
   function renderBrewActivityLog() {
@@ -1191,19 +1338,18 @@
       if (uniqueBrands.includes(selectedBrand)) brandSel.value = selectedBrand;
     }
 
-    // Top brewed stats strip
+    // Top brewed stats strip + Brew Mix Breakdown
     const statsBox = document.getElementById('invBrewStatsStrip');
     if (statsBox) {
-      if (state.brewLogs.length > 0) {
+      const mix = E.calcBrewMixStats(state.brewLogs);
+      if (mix.totalCups > 0) {
         const brandCounts = {};
-        let totalCost = 0;
         state.brewLogs.forEach((l) => {
+          if (!l || typeof l !== 'object') return;
           const name = l.matchaName || 'Matcha';
           brandCounts[name] = (brandCounts[name] || 0) + 1;
-          totalCost += E.safeNum(l.costThb, 0);
         });
         const topBrands = Object.entries(brandCounts).sort((a, b) => b[1] - a[1]).slice(0, 3);
-        const avgCost = totalCost / state.brewLogs.length;
         statsBox.classList.remove('hidden');
         statsBox.innerHTML = `
           <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
@@ -1211,7 +1357,10 @@
               <span class="font-bold" style="color: var(--text-secondary);">ชงบ่อยสุด:</span>
               ${topBrands.map(([name, cnt]) => `<span class="px-2 py-0.5 rounded-full badge-emerald font-bold">${esc(name)} (${cnt})</span>`).join('')}
             </div>
-            <span class="font-mono-num font-bold" style="color: var(--text-secondary);">ต้นทุนเฉลี่ยจริง ${fmtMoney(avgCost, 2)}/แก้ว</span>
+            <div class="flex flex-wrap items-center gap-2 font-mono-num font-bold" style="color: var(--text-secondary);">
+              <span>🥛 ${mix.latteCups} • 🍵 ${mix.pureCups} • 🥥 ${mix.coconutCups}</span>
+              <span>${tr(`ต้นทุนเฉลี่ยจริง ${fmtMoney(mix.avgCostThb, 2)}/แก้ว (${fmt(mix.avgGramsPerCup, 1)}g)`, `Avg ${fmtMoney(mix.avgCostThb, 2)}/cup (${fmt(mix.avgGramsPerCup, 1)}g)`)}</span>
+            </div>
           </div>
         `;
       } else {
@@ -1249,6 +1398,9 @@
           `).join('')
         : `<div class="rounded-xl px-3.5 py-3 text-center" style="background-color: var(--bg-subtle); color: var(--text-secondary);">ยังไม่มีรายการชงออก — แตะปุ่ม "🍵 ชงแก้วนี้" บนการ์ดเพื่อเริ่มบันทึกได้เลย</div>`;
     }
+    syncDynamicLang('invBrewStatsStrip');
+    syncDynamicLang('invActivityList');
+    syncDynamicLang('btnToggleAllBrewLogs');
   }
 
   // ==================== RENDER BREW, PICKER & DEALS ====================
@@ -1309,6 +1461,7 @@
         </div>
       </div>
     `;
+    syncDynamicLang('subtab-recipes');
   }
 
   function renderMoodPicker() {
@@ -1316,62 +1469,47 @@
       btn.classList.toggle('active', btn.dataset.mood === selectedMood);
     });
 
-    let pick = null;
-    let drinkName = 'Matcha Latte';
-    let drinkType = 'latte';
-    let reason = '';
-    const avail = state.inventory.filter((m) => m.grams >= state.settings.gramsPerCup);
-    if (selectedMood === 'opened') {
-      pick = avail.find((m) => m.status === 'opened') || avail[0];
-      drinkName = 'Opened Priority Cup';
-      drinkType = 'latte';
-      reason = pick?.status === 'opened' ? 'กำลังเปิดชิมอยู่ ควรดื่มให้ทันความสด' : 'ยังไม่มีกระปุกเปิด เลือกตัวที่พร้อมชงที่สุด';
-    } else if (selectedMood === 'umami') {
-      pick = avail.find((m) => m.origin === 'Uji' && m.status === 'opened') || avail.find((m) => m.origin === 'Uji') || avail[0];
-      drinkName = 'Usucha (ชงใส)';
-      drinkType = 'pure';
-      reason = 'โทน Uji เด่นอูมามิ เหมาะชงใสรับกลิ่นเต็มที่';
-    } else if (selectedMood === 'coconut') {
-      pick = avail.find((m) => m.tier === 'Daily Driver' && m.status === 'opened') || avail.find((m) => m.tier === 'Daily Driver') || avail[0];
-      drinkName = 'Coconut Matcha';
-      drinkType = 'coconut';
-      reason = 'บอดี้ชัดคุ้มค่า เข้ากับน้ำมะพร้าวน้ำหอมสด';
-    } else {
-      pick = avail.find((m) => m.origin === 'Yame' && m.status === 'opened') || avail.find((m) => m.origin === 'Yame') || avail[0];
-      drinkName = 'Matcha Latte';
-      drinkType = 'latte';
-      reason = 'โทนถั่วนัตตี้จาก Yame ตัดกับนมสดได้นุ่มละมุน';
-    }
-
     const box = document.getElementById('moodRecommendationBox');
     if (!box) return;
-    if (!pick) {
+    const picked = E.pickDailyMatcha(state.inventory, selectedMood);
+    if (!picked || !picked.item) {
       box.innerHTML = '<div class="text-xs" style="color: var(--text-secondary);">ไม่มีมัทฉะคงเหลือเพียงพอในคลัง</div>';
       return;
     }
+    const pick = picked.item;
+    const drinkName = picked.suggestedDrink || 'Matcha Latte';
+    const drinkType = E.inferDrinkType(drinkName);
+    const recGrams = Math.min(E.safeNum(pick.grams, 4), Math.max(0.5, E.safeNum(picked.suggestedGrams, state.settings.gramsPerCup)));
     const pg = pick.initialGrams > 0 ? pick.paidThb / pick.initialGrams : 0;
-    const costCup = E.calcBrewCupCost(pg, state.settings.gramsPerCup, drinkType, state.settings);
+    const costCup = E.calcBrewCupCost(pg, recGrams, drinkType, state.settings);
     box.innerHTML = `
-      <div class="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">แนะนำแก้วนี้เลย • ${esc(drinkName)}</div>
+      <div class="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">${tr('แนะนำแก้วนี้เลย', 'Suggested Cup')} • ${esc(drinkName)}</div>
       <div class="text-base font-extrabold">${esc(pick.name)}</div>
-      <div class="text-[11px]" style="color: var(--text-secondary);">${esc(reason)}</div>
-      <div class="text-xs font-mono-num" style="color: var(--text-secondary);">${esc(pick.tier)} • ${esc(pick.origin)} • คงเหลือ ${fmt(pick.grams, 0)} g • ต้นทุนแก้วนี้ ~${fmtMoney(costCup, 2)}</div>
-      <button type="button" id="btnBrewMoodPick" data-id="${esc(pick.id)}" data-dname="${esc(drinkName)}" data-dtype="${esc(drinkType)}" class="mt-2 px-4 py-2 rounded-xl matcha-gradient text-white text-xs font-bold">
-        🍵 บันทึกชงแก้วนี้ (-${state.settings.gramsPerCup} g)
+      <div class="text-[11px]" style="color: var(--text-secondary);">${esc(picked.reason)}</div>
+      <div class="text-xs font-mono-num" style="color: var(--text-secondary);">${esc(pick.tier)} • ${esc(pick.origin)} • ${tr('คงเหลือ', 'Left')} ${fmt(pick.grams, 0)} g • ${tr('ต้นทุนแก้วนี้', 'Est. cup')} ~${fmtMoney(costCup, 2)}</div>
+      <button type="button" id="btnBrewMoodPick" data-id="${esc(pick.id)}" data-dname="${esc(drinkName)}" data-dtype="${esc(drinkType)}" data-grams="${esc(recGrams)}" class="mt-2 px-4 py-2 rounded-xl matcha-gradient text-white text-xs font-bold">
+        🍵 ${tr('บันทึกชงแก้วนี้', 'Log This Cup')} (-${fmt(recGrams, 1)} g)
       </button>
     `;
+    syncDynamicLang('subtab-picker');
   }
 
-  function renderDealChecker() {
+  function evaluateDealFromInputs() {
     const m = E.calcPortfolioMetrics(state.inventory, state.settings);
-    const res = E.calcDealEvaluation({
-      listPrice: document.getElementById('dealListPrice')?.value,
-      discountThb: document.getElementById('dealDiscountThb')?.value,
-      cashbackThb: document.getElementById('dealCashback')?.value,
-      shippingThb: document.getElementById('dealShipping')?.value,
+    const cur = document.getElementById('dealCurrency')?.value || 'THB';
+    const toThb = (id) => E.convertCurrencyToThb(Math.max(0, E.safeNum(document.getElementById(id)?.value, 0)), cur, state.settings);
+    return E.calcDealEvaluation({
+      listPrice: toThb('dealListPrice'),
+      discountThb: toThb('dealDiscountThb'),
+      cashbackThb: toThb('dealCashback'),
+      shippingThb: toThb('dealShipping'),
       grams: document.getElementById('dealGrams')?.value,
       freeGrams: document.getElementById('dealFreeGrams')?.value
     }, m.avgPerGram > 0 ? m.avgPerGram : undefined, state.settings);
+  }
+
+  function renderDealChecker() {
+    const res = evaluateDealFromInputs();
 
     const setT = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
     setT('dealNetPrice', `${fmtMoney(res.netPrice, 2)}`);
@@ -1386,6 +1524,7 @@
       const good = res.totalGrams > 0 && res.diffVsAvg <= 0.5;
       badge.className = `text-[11px] font-extrabold px-2.5 py-1 rounded-full ${good ? 'badge-emerald' : 'badge-amber'}`;
     }
+    syncDynamicLang('subtab-deal');
   }
 
   // ==================== RENDER TASTING & CHARTS ====================
@@ -1393,7 +1532,7 @@
     const pSel = document.getElementById('tastingPrimarySelect');
     const cSel = document.getElementById('tastingCompareSelect');
     if (!pSel || !cSel) return;
-    const prevP = pSel.value || state.inventory[0]?.id || '';
+    const prevP = selectedTastingMatchaId || pSel.value || state.inventory[0]?.id || '';
     const prevC = cSel.value || '';
 
     const hasStock = state.inventory.length > 0;
@@ -1402,6 +1541,7 @@
       : '<option value="">— ยังไม่มีมัทฉะในคลัง —</option>';
     cSel.innerHTML = '<option value="">— ไม่เทียบ —</option>' + state.inventory.map((m) => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('');
     if (state.inventory.some((m) => m.id === prevP)) pSel.value = prevP;
+    selectedTastingMatchaId = pSel.value || '';
     if (state.inventory.some((m) => m.id === prevC)) cSel.value = prevC;
 
     const saveBtn = document.getElementById('btnSaveTasting');
@@ -1741,6 +1881,7 @@
           `;
         }).join('')
       : '<div class="surface-card rounded-2xl p-6 text-center text-xs col-span-full" style="color: var(--text-secondary);">ยังไม่มีรายการในลิสต์อยากลอง</div>';
+    syncDynamicLang('wl-subtab-my-wishlist');
   }
 
   // ==================== RENDER STRATEGY ====================
@@ -1907,6 +2048,9 @@
     const cups = Math.max(1, Math.min(6, Math.round(E.safeNum(options.cups, 1))));
     const dateStr = options.date || E.formatLocalIsoDate(new Date());
     const resolvedType = drinkType || E.inferDrinkType(drinkName);
+    const rawRating = Math.round(E.safeNum(options.rating, 0));
+    const optRating = rawRating >= 1 && rawRating <= 5 ? rawRating : null;
+    const optNote = typeof options.note === 'string' ? options.note.trim().slice(0, 200) : '';
 
     // Calendar-only log (no stock deduction — e.g. cafe/friend's tin)
     if (options.noStockDeduct || matchaId === '__external__') {
@@ -1917,7 +2061,7 @@
       for (let i = 0; i < cups; i++) {
         const logId = makeUniqueId('b');
         createdIds.push(logId);
-        state.brewLogs.push({
+        const entry = {
           id: logId,
           date: dateStr,
           matchaId: null,
@@ -1927,7 +2071,10 @@
           gramsUsed: gPerCup,
           costThb,
           noStockDeduct: true
-        });
+        };
+        if (optRating !== null) entry.rating = optRating;
+        if (optNote) entry.note = optNote;
+        state.brewLogs.push(entry);
       }
       saveState();
       renderTab(activeTab);
@@ -1972,7 +2119,7 @@
       createdIds.push(logId);
       totalUsed += used;
       totalCost += costThb;
-      state.brewLogs.push({
+      const entry = {
         id: logId,
         date: dateStr,
         matchaId: item.id,
@@ -1983,7 +2130,10 @@
         costThb,
         prevStatus,
         prevOpenedAt
-      });
+      };
+      if (optRating !== null) entry.rating = optRating;
+      if (optNote) entry.note = optNote;
+      state.brewLogs.push(entry);
     }
 
     saveState();
@@ -2076,7 +2226,7 @@
     ];
     drinkSel.innerHTML =
       baseDrinks.map((d) => `<option value="${esc(d.label)}" data-dtype="${d.dtype}" data-grams="${d.grams}">${esc(d.label)}</option>`).join('') +
-      '<optgroup label="สูตรในคลัง">' +
+      `<optgroup label="${esc(tr('สูตรในคลัง', 'Saved Recipes'))}">` +
       state.recipes.map((r) => `<option value="${esc(r.name)}" data-dtype="${E.inferDrinkType(r.name, r.category)}" data-grams="${E.safeNum(r.grams, 4)}">${esc(r.name)} (${E.safeNum(r.grams, 4)}g)</option>`).join('') +
       '</optgroup>';
 
@@ -2084,7 +2234,7 @@
     if (document.getElementById('qbCupCount')) document.getElementById('qbCupCount').value = '1';
     if (document.getElementById('qbDateInput')) document.getElementById('qbDateInput').value = preselectDate || E.formatLocalIsoDate(new Date());
     updateQuickBrewPreview();
-    document.getElementById('quickBrewModal').classList.remove('hidden');
+    openModal('quickBrewModal');
     applyPageLanguage();
     return true;
   }
@@ -2102,20 +2252,30 @@
     const listEl = document.getElementById('calDayLogList');
     if (listEl) {
       listEl.innerHTML = dayLogs.length
-        ? dayLogs.map((log, idx) => `
+        ? dayLogs.map((log, idx) => {
+            const ratingNum = Math.round(E.safeNum(log.rating, 0));
+            const ratingBadge = (ratingNum >= 1 && ratingNum <= 5)
+              ? `<span class="ml-1.5 text-[10px] font-mono-num font-bold text-amber-600 dark:text-amber-400">★ ${ratingNum}/5</span>`
+              : '';
+            const noteLine = log.note
+              ? `<div class="text-[11px] mt-0.5 truncate" style="color: var(--text-secondary);">📝 ${esc(log.note)}</div>`
+              : '';
+            return `
             <div class="flex items-center justify-between gap-2 rounded-xl px-3 py-2" style="background-color: var(--bg-subtle);">
               <div class="min-w-0">
-                <div class="font-bold truncate">แก้วที่ ${idx + 1}: ${esc(log.matchaName)}</div>
+                <div class="font-bold truncate">แก้วที่ ${idx + 1}: ${esc(log.matchaName)}${ratingBadge}</div>
                 <div class="text-[11px]" style="color: var(--text-secondary);">
                   ${esc(log.drinkName || 'Matcha')} • ${fmt(log.gramsUsed, 1)}g • ${fmtMoney(log.costThb, 2)}${log.noStockDeduct ? ' • ไม่ตัดสต็อก' : ''}
                 </div>
+                ${noteLine}
               </div>
               <div class="flex items-center gap-1 shrink-0">
                 <button type="button" data-cal-dup="${esc(log.id)}" class="px-2 py-1 rounded-lg surface-card text-[10px] font-bold hover:opacity-80" title="เพิ่มแก้วที่ซ้ำกันอีก 1 แก้ว">+1 แก้ว</button>
                 <button type="button" data-cal-del="${esc(log.id)}" class="px-2 py-1 rounded-lg btn-danger-ghost text-[10px] font-bold">ลบ</button>
               </div>
             </div>
-          `).join('')
+          `;
+          }).join('')
         : '<div class="rounded-xl px-3 py-3 text-center" style="background-color: var(--bg-subtle); color: var(--text-secondary);">วันนี้ยังไม่ได้บันทึกการชง — เพิ่มแก้วด้านล่างได้เลย</div>';
     }
 
@@ -2136,14 +2296,17 @@
     if (document.getElementById('calGramsInput') && !document.getElementById('calGramsInput').value) {
       document.getElementById('calGramsInput').value = state.settings.gramsPerCup;
     }
+    syncDynamicLang('calendarDayModal');
   }
 
   function openCalendarDayModal(dateIso) {
     if (!dateIso) return;
     document.getElementById('calGramsInput').value = state.settings.gramsPerCup;
     document.getElementById('calCupsInput').value = '1';
+    if (document.getElementById('calBrewRating')) document.getElementById('calBrewRating').value = '0';
+    if (document.getElementById('calBrewNote')) document.getElementById('calBrewNote').value = '';
     renderCalendarDayModal(dateIso);
-    document.getElementById('calendarDayModal').classList.remove('hidden');
+    openModal('calendarDayModal');
   }
 
   // ==================== TAB SWITCHING & NAVIGATION ====================
@@ -2153,7 +2316,7 @@
     document.getElementById(`tab-${tab}`)?.classList.remove('hidden');
     document.querySelectorAll('.nav-item').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
     document.querySelectorAll('.bottom-nav-item').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
-    document.getElementById('topbarTitle').textContent = TAB_TITLES[tab] || 'EVE MATCHA';
+    document.getElementById('topbarTitle').textContent = (isEn() ? TAB_TITLES_EN[tab] : TAB_TITLES[tab]) || 'EVE MATCHA';
     closeMobileSidebar();
     renderTab(tab);
   }
@@ -2177,15 +2340,16 @@
   ];
 
   function closeAllModals() {
-    const posterWasOpen = !document.getElementById('exportPosterModal')?.classList.contains('hidden');
-    ALL_DISMISSIBLE_MODALS.forEach((id) => {
-      document.getElementById(id)?.classList.add('hidden');
-    });
-    if (posterWasOpen && typeof cleanupPosterPreview === 'function') {
-      cleanupPosterPreview();
+    const stackIds = openModalStack.map((entry) => entry.id);
+    const allIds = Array.from(new Set([...stackIds, ...ALL_DISMISSIBLE_MODALS, 'welcomeModal']));
+    for (let i = allIds.length - 1; i >= 0; i--) {
+      const el = document.getElementById(allIds[i]);
+      if (el && (!el.classList.contains('hidden') || stackIds.includes(allIds[i]))) {
+        closeModal(allIds[i], { restoreFocus: i === 0 });
+      }
     }
-    pendingConfirmAction = null;
-    conflictPromptOpen = false;
+    openModalStack.length = 0;
+    if (document.body) document.body.classList.remove('overflow-hidden');
     closeMobileSidebar();
   }
 
@@ -2203,6 +2367,15 @@
     btn.addEventListener('click', () => switchTab(btn.dataset.jumpTab));
   });
   document.getElementById('btnHeroQuickBrew')?.addEventListener('click', () => openQuickBrewModal(null));
+  document.getElementById('btnRepeatLastBrew')?.addEventListener('click', () => {
+    const preset = E.getRepeatLastBrewPreset(state.brewLogs, state.inventory);
+    if (!preset) {
+      renderOverview();
+      showToast(tr('ไม่พบรายการชงล่าสุดที่พร้อมชงซ้ำ', 'No repeatable recent brew available'), 'amber');
+      return;
+    }
+    logBrew(preset.matchaId, preset.gramsUsed, preset.drinkName, preset.drinkType);
+  });
   document.getElementById('overviewSpotlightCard')?.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-spotlight-brew]');
     if (b) { openQuickBrewModal(b.dataset.spotlightBrew); return; }
@@ -2215,13 +2388,58 @@
     }
   });
 
-  // Close modals on Escape key or backdrop click
+  // Keyboard navigation: Escape closes top modal / sidebar; 1-6, b, n, / on Mac & iPad hardware keyboards
+  const SHORTCUT_TABS = ['overview', 'inventory', 'brew', 'tasting', 'wishlist', 'strategy'];
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') closeAllModals();
+    if (e.key === 'Escape') {
+      if (isAnyModalOpen()) {
+        const topModal = openModalStack[openModalStack.length - 1];
+        if (topModal && topModal.id !== 'welcomeModal') {
+          closeModal(topModal.id);
+        }
+      } else {
+        closeMobileSidebar();
+      }
+      return;
+    }
+    if (isAnyModalOpen() || e.isComposing || e.shiftKey || e.metaKey || e.ctrlKey || e.altKey) return;
+    const ae = document.activeElement;
+    const tag = ae && ae.tagName ? ae.tagName.toUpperCase() : '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (ae && ae.isContentEditable)) return;
+
+    if (e.key >= '1' && e.key <= '6') {
+      const targetTab = SHORTCUT_TABS[Number(e.key) - 1];
+      if (targetTab) {
+        e.preventDefault();
+        switchTab(targetTab);
+      }
+      return;
+    }
+    const lowerKey = String(e.key || '').toLowerCase();
+    if (lowerKey === 'b') {
+      e.preventDefault();
+      openQuickBrewModal(null);
+      return;
+    }
+    if (lowerKey === 'n') {
+      e.preventDefault();
+      openMatchaModal(null);
+      return;
+    }
+    if (e.key === '/') {
+      e.preventDefault();
+      const encPanel = document.getElementById('wl-subtab-encyclopedia');
+      if (activeTab === 'wishlist' && encPanel && !encPanel.classList.contains('hidden')) {
+        document.getElementById('encSearchInput')?.focus();
+        return;
+      }
+      if (activeTab !== 'inventory') switchTab('inventory');
+      document.getElementById('invSearchInput')?.focus();
+    }
   });
   ALL_DISMISSIBLE_MODALS.forEach((id) => {
     document.getElementById(id)?.addEventListener('click', (e) => {
-      if (e.target.id === id) closeAllModals();
+      if (e.target.id === id) closeModal(id);
     });
   });
 
@@ -2242,7 +2460,7 @@
     openCalendarDayModal(tile.dataset.calDate);
   });
   document.getElementById('btnCloseCalDayModal')?.addEventListener('click', () => {
-    document.getElementById('calendarDayModal')?.classList.add('hidden');
+    closeModal('calendarDayModal');
   });
   document.getElementById('calDayLogList')?.addEventListener('click', (e) => {
     const dateIso = document.getElementById('calSelectedDate')?.value;
@@ -2263,7 +2481,9 @@
       logBrew(log.noStockDeduct ? '__external__' : log.matchaId, log.gramsUsed, log.drinkName, log.drinkType, {
         date: dateIso,
         cups: 1,
-        noStockDeduct: Boolean(log.noStockDeduct)
+        noStockDeduct: Boolean(log.noStockDeduct),
+        rating: log.rating,
+        note: log.note || ''
       });
       renderCalendarDayModal(dateIso);
     }
@@ -2277,11 +2497,17 @@
     const drinkType = opt?.dataset?.dtype || 'latte';
     const grams = Math.max(0.5, E.safeNum(document.getElementById('calGramsInput')?.value, state.settings.gramsPerCup));
     const cups = Math.max(1, Math.min(6, Math.round(E.safeNum(document.getElementById('calCupsInput')?.value, 1))));
+    const ratingVal = Math.round(E.safeNum(document.getElementById('calBrewRating')?.value, 0));
+    const noteVal = String(document.getElementById('calBrewNote')?.value || '').trim().slice(0, 200);
     logBrew(matchaId, grams, drinkName, drinkType, {
       date: dateIso,
       cups,
-      noStockDeduct: matchaId === '__external__'
+      noStockDeduct: matchaId === '__external__',
+      rating: ratingVal >= 1 && ratingVal <= 5 ? ratingVal : null,
+      note: noteVal
     });
+    if (document.getElementById('calBrewRating')) document.getElementById('calBrewRating').value = '0';
+    if (document.getElementById('calBrewNote')) document.getElementById('calBrewNote').value = '';
     renderCalendarDayModal(dateIso);
   });
 
@@ -2293,6 +2519,7 @@
       document.querySelectorAll('.subtab-btn[data-subtab]').forEach((b) => b.classList.toggle('active', b === btn));
       document.querySelectorAll('.subtab-panel').forEach((p) => p.classList.add('hidden'));
       document.getElementById(`subtab-${target}`)?.classList.remove('hidden');
+      syncDynamicLang(`subtab-${target}`);
     });
   });
 
@@ -2396,7 +2623,7 @@
 
   // Quick Brew Modal Events
   ['btnCloseQuickBrew', 'btnCancelQuickBrew'].forEach((id) => {
-    document.getElementById(id)?.addEventListener('click', () => document.getElementById('quickBrewModal').classList.add('hidden'));
+    document.getElementById(id)?.addEventListener('click', () => closeModal('quickBrewModal'));
   });
   document.getElementById('qbMatchaSelect')?.addEventListener('change', updateQuickBrewPreview);
   document.getElementById('qbDrinkSelect')?.addEventListener('change', (e) => {
@@ -2428,7 +2655,7 @@
     const grams = Math.max(0.5, E.safeNum(document.getElementById('qbGramsInput').value, state.settings.gramsPerCup));
     const cups = Math.max(1, Math.min(6, Math.round(E.safeNum(document.getElementById('qbCupCount')?.value, 1))));
     const date = document.getElementById('qbDateInput')?.value || E.formatLocalIsoDate(new Date());
-    document.getElementById('quickBrewModal').classList.add('hidden');
+    closeModal('quickBrewModal');
     logBrew(matchaId, grams, drinkName, drinkType, { cups, date });
   });
 
@@ -2437,10 +2664,17 @@
     document.getElementById(id)?.addEventListener('input', renderInventory);
     document.getElementById(id)?.addEventListener('change', renderInventory);
   });
+  document.getElementById('invHideEmptyToggle')?.addEventListener('change', (e) => {
+    state.settings.hideEmptyTins = Boolean(e.target.checked);
+    saveState();
+    renderInventory();
+    applyPageLanguage();
+  });
   document.getElementById('invLogBrandFilter')?.addEventListener('change', renderBrewActivityLog);
   document.getElementById('btnToggleAllBrewLogs')?.addEventListener('click', () => {
     showAllBrewLogs = !showAllBrewLogs;
     renderBrewActivityLog();
+    syncDynamicLang('tab-inventory');
   });
   document.getElementById('invActivityList')?.addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-del-brew]');
@@ -2479,6 +2713,9 @@
 
     if (act === 'brew-cup') {
       openQuickBrewModal(id);
+    } else if (act === 'rate-tin') {
+      selectedTastingMatchaId = item.id;
+      switchTab('tasting');
     } else if (act === 'restock') {
       openRestockModal(item);
     } else if (act === 'export-ics') {
@@ -2596,12 +2833,12 @@
     if (tagsInp) tagsInp.value = Array.isArray(item?.tags) ? item.tags.join(', ') : '';
     renderModalPresetTagChips();
     updateMatchaPreview();
-    document.getElementById('matchaModal').classList.remove('hidden');
+    openModal('matchaModal');
   }
 
   document.getElementById('btnOpenAddModal')?.addEventListener('click', () => openMatchaModal(null));
   ['btnCloseMatchaModal', 'btnCancelMatchaModal'].forEach((id) => {
-    document.getElementById(id)?.addEventListener('click', () => document.getElementById('matchaModal').classList.add('hidden'));
+    document.getElementById(id)?.addEventListener('click', () => closeModal('matchaModal'));
   });
   document.getElementById('mInitialGrams')?.addEventListener('input', () => {
     initialGramsManuallyEdited = true;
@@ -2667,7 +2904,7 @@
       }));
       showToast(`เพิ่ม ${name} เข้าคลังเรียบร้อยแล้ว!`);
     }
-    document.getElementById('matchaModal').classList.add('hidden');
+    document.getElementById('matchaModal').classList.contains('hidden') || closeModal('matchaModal');
     saveState();
     renderTab(activeTab);
   });
@@ -2684,7 +2921,7 @@
     document.getElementById('rCategory').value = recipe?.category || 'latte';
     document.getElementById('rTierFit').value = recipe?.tierFit || 'Daily Driver';
     document.getElementById('rSteps').value = Array.isArray(recipe?.steps) ? recipe.steps.join('\n') : '';
-    document.getElementById('recipeModal').classList.remove('hidden');
+    openModal('recipeModal');
   }
 
   document.getElementById('recipeCatFilter')?.addEventListener('change', renderRecipes);
@@ -2740,7 +2977,7 @@
 
   document.getElementById('btnOpenAddRecipeModal')?.addEventListener('click', () => openRecipeModal(null));
   ['btnCloseRecipeModal', 'btnCancelRecipeModal'].forEach((id) => {
-    document.getElementById(id)?.addEventListener('click', () => document.getElementById('recipeModal').classList.add('hidden'));
+    document.getElementById(id)?.addEventListener('click', () => closeModal('recipeModal'));
   });
   document.getElementById('btnSaveRecipe')?.addEventListener('click', () => {
     const name = document.getElementById('rName').value.trim();
@@ -2768,7 +3005,7 @@
       selectedRecipeId = newR.id;
       showToast(`เพิ่มสูตร "${name}" เรียบร้อยแล้ว`);
     }
-    document.getElementById('recipeModal').classList.add('hidden');
+    closeModal('recipeModal');
     saveState();
     renderRecipes();
   });
@@ -2782,7 +3019,7 @@
   });
   document.getElementById('moodRecommendationBox')?.addEventListener('click', (e) => {
     const b = e.target.closest('#btnBrewMoodPick');
-    if (b) logBrew(b.dataset.id, state.settings.gramsPerCup, b.dataset.dname || 'Daily Pick', b.dataset.dtype || 'latte');
+    if (b) logBrew(b.dataset.id, E.safeNum(b.dataset.grams, state.settings.gramsPerCup), b.dataset.dname || 'Daily Pick', b.dataset.dtype || 'latte');
   });
 
   const RING_CIRCUMFERENCE = 2 * Math.PI * 58;
@@ -2802,6 +3039,9 @@
       ring.style.strokeDasharray = `${RING_CIRCUMFERENCE}`;
       ring.style.strokeDashoffset = `${RING_CIRCUMFERENCE * (1 - frac)}`;
     }
+    document.querySelectorAll('.timer-preset').forEach((presetBtn) => {
+      presetBtn.classList.toggle('active', E.safeNum(presetBtn.dataset.timerSec, 0) === timerTotalSec);
+    });
   }
 
   async function acquireWakeLock() {
@@ -2930,17 +3170,10 @@
   ['dealListPrice', 'dealDiscountThb', 'dealCashback', 'dealShipping', 'dealGrams', 'dealFreeGrams'].forEach((id) => {
     document.getElementById(id)?.addEventListener('input', renderDealChecker);
   });
+  document.getElementById('dealCurrency')?.addEventListener('change', renderDealChecker);
   document.getElementById('btnAddDealToInventory')?.addEventListener('click', () => {
-    const name = document.getElementById('dealName').value.trim() || 'Matcha Deal ใหม่';
-    const m = E.calcPortfolioMetrics(state.inventory, state.settings);
-    const res = E.calcDealEvaluation({
-      listPrice: document.getElementById('dealListPrice').value,
-      discountThb: document.getElementById('dealDiscountThb').value,
-      cashbackThb: document.getElementById('dealCashback').value,
-      shippingThb: document.getElementById('dealShipping').value,
-      grams: document.getElementById('dealGrams').value,
-      freeGrams: document.getElementById('dealFreeGrams').value
-    }, m.avgPerGram > 0 ? m.avgPerGram : undefined, state.settings);
+    const name = document.getElementById('dealName').value.trim() || tr('Matcha Deal ใหม่', 'New Matcha Deal');
+    const res = evaluateDealFromInputs();
     if (res.totalGrams <= 0) { showToast('กรุณากรอกน้ำหนักกรัมก่อน', 'rose'); return; }
     state.inventory.push(E.normalizeInventoryItem({
       id: makeUniqueId('m'),
@@ -2961,9 +3194,35 @@
     renderTab(activeTab);
     showToast(`เพิ่ม "${name}" (${res.totalGrams}g • ${fmtMoney(res.netPrice, 2)}) เข้าช่องฟรีซแล้ว!`);
   });
+  document.getElementById('btnAddDealToWishlist')?.addEventListener('click', () => {
+    const name = document.getElementById('dealName')?.value.trim() || tr('Matcha Deal ใหม่', 'New Matcha Deal');
+    const res = evaluateDealFromInputs();
+    if (res.totalGrams <= 0) { showToast('กรุณากรอกน้ำหนักกรัมก่อน', 'rose'); return; }
+    const tier = document.getElementById('dealTier')?.value || 'Mid-Premium';
+    const origin = document.getElementById('dealOrigin')?.value || 'Uji';
+    const channel = document.getElementById('dealChannel')?.value || 'Shopee';
+    state.wishlist.unshift({
+      id: makeUniqueId('w'),
+      brand: name,
+      model: '',
+      channel,
+      priceThb: Number(res.netPrice.toFixed(2)),
+      grams: res.totalGrams,
+      tier,
+      origin,
+      url: '',
+      note: tr('เพิ่มจากหน้าเช็กดีล', 'Added from Deal Checker')
+    });
+    saveState();
+    if (activeTab === 'wishlist') renderWishlist();
+    showToast(`เพิ่ม ${name} ลง Wishlist แล้ว ❤️`);
+  });
 
   // Tasting Interactions
-  document.getElementById('tastingPrimarySelect')?.addEventListener('change', renderTasting);
+  document.getElementById('tastingPrimarySelect')?.addEventListener('change', (e) => {
+    selectedTastingMatchaId = e.target.value || '';
+    renderTasting();
+  });
   document.getElementById('tastingCompareSelect')?.addEventListener('change', updateRadarAndScatter);
   document.getElementById('tastingSlidersBox')?.addEventListener('input', (e) => {
     const sl = e.target.closest('.tasting-slider');
@@ -3077,7 +3336,9 @@
     if (migrated.wishlist) state.wishlist = deduplicateById(migrated.wishlist, 'w');
     if (migrated.photos) {
       state.photos = deduplicateById(
-        migrated.photos.filter((p) => p && isSafePhotoDataUrl(p.dataUrl)),
+        migrated.photos
+          .filter((p) => p && isSafePhotoDataUrl(p.dataUrl))
+          .map((p) => S.normalizePhotoRecord({ ...p, cloudSynced: false })),
         'p'
       ).slice(0, 24);
       if (usingIndexedDbForPhotos) await S.replaceAllPhotos(state.photos);
@@ -3159,7 +3420,7 @@
     const customName = document.getElementById('welcomeProfileName')?.value?.trim() || 'MY MATCHA';
     state = createEmptyState(customName);
     saveState();
-    document.getElementById('welcomeModal')?.classList.add('hidden');
+    closeModal('welcomeModal');
     renderTab(activeTab);
     showToast(`ยินดีต้อนรับสู่ ${customName} 🍵 กด "+ เพิ่มมัทฉะ" เพื่อเริ่มได้เลย!`);
   });
@@ -3167,19 +3428,19 @@
     const customName = document.getElementById('welcomeProfileName')?.value?.trim() || 'MY MATCHA';
     state = createDefaultState(customName, true);
     saveState();
-    document.getElementById('welcomeModal')?.classList.add('hidden');
+    closeModal('welcomeModal');
     renderTab(activeTab);
     showToast('เปิดโหมดลองเล่นพอร์ตตัวอย่าง 12 แบรนด์แล้ว — ลองกดดูทุกแท็บได้เลย!');
   });
 
   document.getElementById('btnConfirmCancel')?.addEventListener('click', () => {
-    pendingConfirmAction = null;
-    document.getElementById('confirmModal').classList.add('hidden');
+    const cancelFn = pendingConfirmCancelAction;
+    closeModal('confirmModal');
+    if (typeof cancelFn === 'function') cancelFn();
   });
   document.getElementById('btnConfirmOk')?.addEventListener('click', () => {
     const fn = pendingConfirmAction;
-    pendingConfirmAction = null;
-    document.getElementById('confirmModal').classList.add('hidden');
+    closeModal('confirmModal');
     if (typeof fn === 'function') fn();
   });
 
@@ -3293,8 +3554,8 @@
       state.inventory.push(E.normalizeInventoryItem({
         id: makeUniqueId('m'),
         name: fullName,
-        tier: mod ? mod.tier : (perG > 0 && perG <= 9 ? 'Daily Driver' : (perG <= 14 ? 'Mid-Premium' : 'Tasting / Special')),
-        origin: bInfo ? bInfo.origin : 'Uji',
+        tier: mod ? mod.tier : (w.tier || (perG > 0 && perG <= 9 ? 'Daily Driver' : (perG <= 14 ? 'Mid-Premium' : 'Tasting / Special'))),
+        origin: bInfo ? bInfo.origin : (w.origin || 'Uji'),
         channel: w.channel || 'Shopee',
         grams,
         initialGrams: grams,
@@ -3312,14 +3573,33 @@
     }
   });
 
-  // Photo Journal Upload (IndexedDB backed, max 480px JPEG, auto-synced to /api/photos when connected)
+  // Photo Journal Upload (IndexedDB backed, max 480px JPEG with proportional downscale <= 385,000 chars)
   function encodePhotoWithinLimit(canvas) {
-    const qualities = [0.72, 0.60, 0.48];
+    const MAX_CHARS = 385000;
+    const qualities = [0.72, 0.60, 0.48, 0.40];
     for (let i = 0; i < qualities.length; i++) {
       const url = canvas.toDataURL('image/jpeg', qualities[i]);
-      if (url.length <= 390000) return url;
+      if (url.length <= MAX_CHARS) return url;
     }
-    return canvas.toDataURL('image/jpeg', 0.40);
+    const maxWidths = [360, 280, 220, 160];
+    const scaledQualities = [0.55, 0.40, 0.30];
+    let lastUrl = '';
+    for (let wIdx = 0; wIdx < maxWidths.length; wIdx++) {
+      const targetMax = maxWidths[wIdx];
+      const srcW = Math.max(1, canvas.width);
+      const srcH = Math.max(1, canvas.height);
+      const scale = Math.min(1, targetMax / Math.max(srcW, srcH));
+      const tmp = document.createElement('canvas');
+      tmp.width = Math.max(1, Math.round(srcW * scale));
+      tmp.height = Math.max(1, Math.round(srcH * scale));
+      const tCtx = tmp.getContext('2d');
+      if (tCtx) tCtx.drawImage(canvas, 0, 0, tmp.width, tmp.height);
+      for (let qIdx = 0; qIdx < scaledQualities.length; qIdx++) {
+        lastUrl = tmp.toDataURL('image/jpeg', scaledQualities[qIdx]);
+        if (lastUrl.length <= MAX_CHARS) return lastUrl;
+      }
+    }
+    return lastUrl || canvas.toDataURL('image/jpeg', 0.30);
   }
 
   document.getElementById('photoFileInput')?.addEventListener('change', (e) => {
@@ -3400,7 +3680,7 @@
     if (!getAutoSyncCfg()) {
       showToast(tr('กรุณาเปิดซิงค์อัตโนมัติก่อนเพื่อซิงค์รูปภาพข้ามเครื่อง', 'Enable Auto-Sync first to sync Photo Journal across devices'), 'amber', { duration: 4000 });
       renderAutoSyncUI();
-      document.getElementById('autoSyncModal')?.classList.remove('hidden');
+      openModal('autoSyncModal');
       applyPageLanguage();
       return;
     }
@@ -3583,6 +3863,7 @@
     setT('ratioOutTip', `💡 ${res.tip}`);
     const gv = document.getElementById('ratioGlassVisual');
     if (gv) gv.innerHTML = renderRatioGlassSvg(res);
+    syncDynamicLang('subtab-ratio');
   }
 
   document.querySelectorAll('.ratio-size-btn').forEach((b) => b.addEventListener('click', () => { ratioState.size = b.dataset.ratioSize; renderBrewRatio(); }));
@@ -3654,6 +3935,7 @@
           </div>
         `).join('')
       : '<div class="surface-card rounded-2xl p-6 text-center text-xs col-span-full" style="color: var(--text-secondary);">ไม่พบรุ่นมัทฉะตามตัวกรองที่เลือก</div>';
+    syncDynamicLang('wl-subtab-encyclopedia');
   }
 
   document.querySelectorAll('.wl-subtab-btn').forEach((btn) => {
@@ -3663,6 +3945,8 @@
       document.querySelectorAll('.wl-subtab-panel').forEach((p) => p.classList.add('hidden'));
       document.getElementById(`wl-subtab-${target}`)?.classList.remove('hidden');
       if (target === 'encyclopedia') renderEncyclopedia();
+      else renderWishlist();
+      syncDynamicLang(`wl-subtab-${target}`);
     });
   });
   ['encSearchInput', 'encBrandFilter', 'encOriginFilter', 'encTierFilter', 'encFlavorFilter'].forEach((id) => {
@@ -3746,11 +4030,11 @@
       </div>
     `).join('');
 
-    document.getElementById('restockModal').classList.remove('hidden');
+    openModal('restockModal');
   }
 
   ['btnCloseRestockModal', 'btnCancelRestockModal'].forEach((id) => {
-    document.getElementById(id)?.addEventListener('click', () => document.getElementById('restockModal')?.classList.add('hidden'));
+    document.getElementById(id)?.addEventListener('click', () => closeModal('restockModal'));
   });
   ['rsAddGrams', 'rsAddPaid'].forEach((id) => {
     document.getElementById(id)?.addEventListener('input', updateRestockCompare);
@@ -3773,7 +4057,7 @@
     });
     state.inventory[idx] = res.updatedItem;
     saveState();
-    document.getElementById('restockModal').classList.add('hidden');
+    closeModal('restockModal');
     renderTab(activeTab);
     showToast(`เติมสต็อก ${res.updatedItem.name} +${fmt(addGrams, 0)}g (เฉลี่ยใหม่ ${fmtMoney(res.newPerGram, 2)}/g) แล้ว!`);
   });
@@ -3787,10 +4071,10 @@
   });
   document.getElementById('btnOpenInstallGuide')?.addEventListener('click', () => {
     closeMobileSidebar();
-    document.getElementById('installGuideModal')?.classList.remove('hidden');
+    openModal('installGuideModal');
   });
   ['btnCloseInstallGuide', 'btnCloseInstallGuideBottom'].forEach((id) => {
-    document.getElementById(id)?.addEventListener('click', () => document.getElementById('installGuideModal')?.classList.add('hidden'));
+    document.getElementById(id)?.addEventListener('click', () => closeModal('installGuideModal'));
   });
   document.getElementById('btnNativePwaInstall')?.addEventListener('click', async () => {
     if (!deferredInstallPrompt) return;
@@ -3798,7 +4082,7 @@
     await deferredInstallPrompt.userChoice;
     deferredInstallPrompt = null;
     document.getElementById('btnNativePwaInstall')?.classList.add('hidden');
-    document.getElementById('installGuideModal')?.classList.add('hidden');
+    closeModal('installGuideModal');
   });
 
   // ==================== EXPORT STUDIO (AESTHETIC IG STORY & EDITORIAL TEMPLATES) ====================
@@ -4893,17 +5177,16 @@
   }
 
   document.getElementById('btnExportPosterPng')?.addEventListener('click', () => {
-    document.getElementById('exportPosterModal')?.classList.remove('hidden');
+    openModal('exportPosterModal');
     renderActivePosterPreview();
   });
   document.getElementById('btnExportStockCardFromInv')?.addEventListener('click', () => {
     activePosterTemplate = 'stock';
-    document.getElementById('exportPosterModal')?.classList.remove('hidden');
+    openModal('exportPosterModal');
     renderActivePosterPreview();
   });
   document.getElementById('btnCloseExportModal')?.addEventListener('click', () => {
-    document.getElementById('exportPosterModal')?.classList.add('hidden');
-    cleanupPosterPreview();
+    closeModal('exportPosterModal');
   });
   document.getElementById('btnTemplateReceipt')?.addEventListener('click', () => { activePosterTemplate = 'receipt'; renderActivePosterPreview(); });
   document.getElementById('btnTemplateStock')?.addEventListener('click', () => { activePosterTemplate = 'stock'; renderActivePosterPreview(); });
@@ -5005,7 +5288,7 @@
     const pId = document.getElementById('tastingPrimarySelect')?.value || state.inventory[0]?.id;
     activePosterTemplate = 'review';
     populatePosterReviewSelect(pId);
-    document.getElementById('exportPosterModal')?.classList.remove('hidden');
+    openModal('exportPosterModal');
     renderActivePosterPreview();
   });
 
@@ -5088,12 +5371,12 @@
   }
 
   document.getElementById('btnOpenMoodPicker')?.addEventListener('click', () => {
-    document.getElementById('moodPickerModal')?.classList.remove('hidden');
+    openModal('moodPickerModal');
     renderMoodPickerChoice('auto');
     applyPageLanguage();
   });
   document.getElementById('btnCloseMoodPicker')?.addEventListener('click', () => {
-    document.getElementById('moodPickerModal')?.classList.add('hidden');
+    closeModal('moodPickerModal');
   });
   document.querySelectorAll('.picker-mood-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -5123,7 +5406,7 @@
   });
   document.getElementById('btnMoodBrewNow')?.addEventListener('click', () => {
     if (!lastPickedResult?.item) return;
-    document.getElementById('moodPickerModal')?.classList.add('hidden');
+    closeModal('moodPickerModal', { restoreFocus: false });
     if (!openQuickBrewModal(lastPickedResult.item.id)) return;
     const gramsEl = document.getElementById('qbGramsInput');
     if (gramsEl && lastPickedResult.suggestedGrams) {
@@ -5214,7 +5497,11 @@
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
     const hadController = Boolean(navigator.serviceWorker.controller);
     let swUpdatePrompted = false;
-    const promptSwUpdate = () => {
+    let userRequestedSwUpdate = false;
+    let refreshingOnSwChange = false;
+    let registeredSw = null;
+
+    const promptSwUpdate = (waitingWorker = null) => {
       if (swUpdatePrompted) return;
       swUpdatePrompted = true;
       showToast(
@@ -5223,21 +5510,30 @@
         {
           duration: 15000,
           actionLabel: tr('อัปเดตเลย', 'Update Now'),
-          onAction: () => window.location.reload()
+          onAction: () => {
+            userRequestedSwUpdate = true;
+            const target = waitingWorker || registeredSw?.waiting;
+            if (target && typeof target.postMessage === 'function') {
+              target.postMessage({ type: 'SKIP_WAITING' });
+            } else {
+              window.location.reload();
+            }
+          }
         }
       );
     };
 
     navigator.serviceWorker.register('/sw.js').then((reg) => {
+      registeredSw = reg;
       if (reg.waiting && hadController) {
-        promptSwUpdate();
+        promptSwUpdate(reg.waiting);
       }
       reg.addEventListener('updatefound', () => {
         const nextWorker = reg.installing;
         if (!nextWorker) return;
         nextWorker.addEventListener('statechange', () => {
           if (nextWorker.state === 'installed' && navigator.serviceWorker.controller) {
-            promptSwUpdate();
+            promptSwUpdate(reg.waiting || nextWorker);
           }
         });
       });
@@ -5249,7 +5545,14 @@
     }).catch(() => {});
 
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (hadController) promptSwUpdate();
+      if (userRequestedSwUpdate && !refreshingOnSwChange) {
+        refreshingOnSwChange = true;
+        window.location.reload();
+        return;
+      }
+      if (hadController && !swUpdatePrompted) {
+        promptSwUpdate(null);
+      }
     });
   }
 
@@ -5388,6 +5691,10 @@
       (state.photos || []).forEach((lp) => {
         if (!lp || !lp.id || !isSafePhotoDataUrl(lp.dataUrl)) return;
         if (byId.has(lp.id)) {
+          return;
+        }
+        // Tombstone guard: if this photo was previously synced and is now absent from remoteIds, it was deleted remotely — do not re-upload
+        if (lp.cloudSynced === true && !remoteIds.has(lp.id)) {
           return;
         }
         const safeId = SAFE_PHOTO_ID_RE.test(String(lp.id)) ? String(lp.id) : makeUniqueId('p');
@@ -5573,7 +5880,7 @@
     }
   }
 
-  async function pushAutoSync({ force = false, silent = true } = {}) {
+  async function pushAutoSync({ force = false, silent = true, keepalive = false } = {}) {
     const cfg = getAutoSyncCfg();
     if (!cfg || typeof fetch !== 'function') return { ok: false };
     if (autoSyncInFlight) {
@@ -5583,44 +5890,57 @@
     autoSyncInFlight = true;
     renderAutoSyncUI('syncing');
     try {
-      const res = await fetch('/api/sync', {
+      const bodyStr = JSON.stringify({
+        payload: buildSyncPayload(),
+        baseRevision: cfg.revision,
+        force
+      });
+      const bodyBytes = typeof TextEncoder !== 'undefined'
+        ? new TextEncoder().encode(bodyStr).length
+        : (typeof Blob !== 'undefined' ? new Blob([bodyStr]).size : bodyStr.length * 2);
+      const fetchOpts = {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'X-Sync-Code': cfg.code
         },
-        body: JSON.stringify({
-          payload: buildSyncPayload(),
-          baseRevision: cfg.revision,
-          force
-        })
-      });
+        body: bodyStr
+      };
+      if (keepalive && bodyBytes < 60000) {
+        fetchOpts.keepalive = true;
+      }
+      const res = await fetch('/api/sync', fetchOpts);
       if (res.status === 409) {
         const conflictData = await res.json().catch(() => ({}));
         markAutoSyncDirty(true);
         renderAutoSyncUI('error');
         if (!force && conflictData.payload && !conflictPromptOpen) {
           conflictPromptOpen = true;
-          const onCancelBtn = document.getElementById('btnConfirmCancel');
-          const restoreFlag = () => {
-            conflictPromptOpen = false;
-            if (onCancelBtn) onCancelBtn.removeEventListener('click', onCancelKeepLocal);
-          };
           const onCancelKeepLocal = () => {
-            restoreFlag();
+            conflictPromptOpen = false;
             showToast(tr(
               'เก็บข้อมูลในเครื่องไว้แล้ว — หากต้องการทับ Cloud กด "⬆️ ส่งเครื่องนี้ขึ้น Cloud" ในหน้าซิงค์ได้เลย',
               'Kept local edits — tap "⬆️ Push This Device" in Auto-Sync modal if you want to overwrite Cloud'
             ), 'amber', { duration: 5000 });
           };
-          if (onCancelBtn) onCancelBtn.addEventListener('click', onCancelKeepLocal, { once: true });
+
+          const localTins = state.inventory.length;
+          const localBrews = state.brewLogs.length;
+          const remotePayload = conflictData.payload || {};
+          const remoteTins = Array.isArray(remotePayload.inventory) ? remotePayload.inventory.length : 0;
+          const remoteBrews = Array.isArray(remotePayload.brewLogs) ? remotePayload.brewLogs.length : 0;
+          const remoteTimeStr = conflictData.updatedAt
+            ? new Date(conflictData.updatedAt).toLocaleString(isEn() ? 'en-US' : 'th-TH')
+            : '—';
+          const conflictMsg = tr(
+            `⚠️ ข้อมูลบน Cloud ถูกแก้ไขจากอีกเครื่องระหว่างที่เครื่องนี้แก้ไขค้างไว้ (Cloud อัปเดต ${remoteTimeStr}: ${remoteTins} กระปุก, ${remoteBrews} แก้ว • เครื่องนี้: ${localTins} กระปุก, ${localBrews} แก้ว) — กด "ยืนยัน" เพื่อดึงข้อมูลล่าสุดจาก Cloud หรือ "ยกเลิก" เพื่อเก็บข้อมูลในเครื่องนี้ไว้ก่อน`,
+            `⚠️ Cloud vault was updated on another device while you had unsynced edits (Cloud updated ${remoteTimeStr}: ${remoteTins} tins, ${remoteBrews} brews • This device: ${localTins} tins, ${localBrews} brews) — tap "Confirm" to pull Cloud version, or "Cancel" to keep local changes`
+          );
+
           askConfirm(
-            tr(
-              '⚠️ ข้อมูลบน Cloud ถูกแก้ไขจากอีกเครื่องระหว่างที่เครื่องนี้แก้ไขค้างไว้ — กด "ยืนยัน" เพื่อดึงข้อมูลล่าสุดจาก Cloud หรือ "ยกเลิก" เพื่อเก็บข้อมูลในเครื่องนี้ไว้ก่อน',
-              '⚠️ Cloud vault was updated on another device while you had unsynced edits — tap "Confirm" to pull Cloud version, or "Cancel" to keep local changes'
-            ),
+            conflictMsg,
             async () => {
-              restoreFlag();
+              conflictPromptOpen = false;
               await applyRemoteCloudPayload(
                 conflictData.payload,
                 cfg,
@@ -5629,7 +5949,8 @@
                 { silent: false }
               );
               syncPhotosWithCloud({ silent: true });
-            }
+            },
+            onCancelKeepLocal
           );
           return { ok: false, conflict: true };
         }
@@ -5683,7 +6004,7 @@
 
     const pullRes = await pullAutoSync({ silent: true, forceApply: true, syncPhotos: false });
     if (pullRes.ok && pullRes.pulled) {
-      document.getElementById('welcomeModal')?.classList.add('hidden');
+      closeModal('welcomeModal');
       syncPhotosWithCloud({ silent: true });
       showToast(tr(
         fromMagicLink ? '☁️ เชื่อมต่อเครื่องนี้และดึงคลังมัทฉะเรียบร้อยแล้ว! ✨' : '☁️ เชื่อมต่อและดึงข้อมูลจากอีกเครื่องเรียบร้อยแล้ว!',
@@ -5707,11 +6028,11 @@
 
   document.getElementById('btnOpenAutoSync')?.addEventListener('click', () => {
     renderAutoSyncUI();
-    document.getElementById('autoSyncModal')?.classList.remove('hidden');
+    openModal('autoSyncModal');
     applyPageLanguage();
   });
   document.getElementById('btnCloseAutoSync')?.addEventListener('click', () => {
-    document.getElementById('autoSyncModal')?.classList.add('hidden');
+    closeModal('autoSyncModal');
   });
 
   document.getElementById('btnAutoSyncCreate')?.addEventListener('click', async () => {
@@ -5812,8 +6133,24 @@
     );
   });
 
-  // Auto-sync when returning to foreground on iPhone/iPad/Mac or reconnecting online (respects offline dirty edits!)
+  // Flush pending/dirty auto-sync on background/pagehide, and sync on foreground/online
+  function flushAutoSyncOnBackground() {
+    const cfg = getAutoSyncCfg();
+    if (!cfg) return;
+    if (autoSyncDebounceTimer || cfg.dirty || autoSyncPendingPush) {
+      if (autoSyncDebounceTimer) {
+        clearTimeout(autoSyncDebounceTimer);
+        autoSyncDebounceTimer = null;
+      }
+      pushAutoSync({ force: false, silent: true, keepalive: true });
+    }
+  }
+
   document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      flushAutoSyncOnBackground();
+      return;
+    }
     const cfg = getAutoSyncCfg();
     if (document.visibilityState === 'visible' && cfg && Date.now() - lastAutoPullCheckMs > 10000) {
       if (cfg.dirty) {
@@ -5823,6 +6160,7 @@
       }
     }
   });
+  window.addEventListener('pagehide', flushAutoSyncOnBackground);
   window.addEventListener('online', () => {
     const cfg = getAutoSyncCfg();
     if (!cfg) return;
@@ -5858,7 +6196,7 @@
     connectSyncCode(magicCode, { fromMagicLink: true });
   } else {
     if (isFirstVisit) {
-      document.getElementById('welcomeModal')?.classList.remove('hidden');
+      openModal('welcomeModal');
     }
     const bootCfg = getAutoSyncCfg();
     if (bootCfg) {

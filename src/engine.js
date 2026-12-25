@@ -342,8 +342,45 @@
     return result;
   }
 
+  const UNSAFE_OBJ_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+  function stripUnsafeValue(val, seen) {
+    if (!val || typeof val !== 'object') return val;
+    if (Array.isArray(val)) {
+      if (seen.has(val)) return [];
+      seen.add(val);
+      return val.map((v) => stripUnsafeValue(v, seen));
+    }
+    const proto = Object.getPrototypeOf(val);
+    if (proto !== Object.prototype && proto !== null) return val;
+    if (seen.has(val)) return {};
+    seen.add(val);
+    const out = {};
+    const keys = Object.keys(val);
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
+      if (UNSAFE_OBJ_KEYS.has(k)) continue;
+      out[k] = stripUnsafeValue(val[k], seen);
+    }
+    return out;
+  }
+
+  function stripUnsafeKeys(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+    const seen = new WeakSet();
+    seen.add(raw);
+    const out = {};
+    const keys = Object.keys(raw);
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
+      if (UNSAFE_OBJ_KEYS.has(k)) continue;
+      out[k] = stripUnsafeValue(raw[k], seen);
+    }
+    return out;
+  }
+
   function normalizeInventoryItem(item) {
-    const raw = item && typeof item === 'object' ? item : {};
+    const raw = stripUnsafeKeys(item);
     const grams = Math.max(0, safeNum(raw.grams, 0));
     const initialGrams = Math.max(grams, safeNum(raw.initialGrams, grams));
     const paidThb = Math.max(0, safeNum(raw.paidThb, 0));
@@ -383,17 +420,44 @@
     }
     const isPlainObj = (v) => Boolean(v && typeof v === 'object' && !Array.isArray(v));
     const filterObjArray = (arr) => arr.filter(isPlainObj);
+    const normalizeBrewLog = (raw) => {
+      const out = stripUnsafeKeys(raw);
+      if (Object.prototype.hasOwnProperty.call(raw, 'rating')) {
+        if (raw.rating === null || raw.rating === undefined || raw.rating === '') {
+          out.rating = null;
+        } else {
+          const r = safeNum(raw.rating, NaN);
+          out.rating = Number.isFinite(r) && r > 0 ? Math.max(1, Math.min(5, Math.round(r))) : null;
+        }
+      }
+      if (Object.prototype.hasOwnProperty.call(raw, 'note')) {
+        out.note = (typeof raw.note === 'string' || typeof raw.note === 'number')
+          ? String(raw.note).trim().slice(0, 200)
+          : '';
+      }
+      return out;
+    };
+    const normalizeWishlistItem = (raw) => {
+      const out = stripUnsafeKeys(raw);
+      if (Object.prototype.hasOwnProperty.call(raw, 'tier')) {
+        out.tier = typeof raw.tier === 'string' ? raw.tier.trim() : '';
+      }
+      if (Object.prototype.hasOwnProperty.call(raw, 'origin')) {
+        out.origin = typeof raw.origin === 'string' ? raw.origin.trim() : '';
+      }
+      return out;
+    };
     const rawVer = parsed._meta && typeof parsed._meta === 'object' ? parsed._meta.schemaVersion : parsed.schemaVersion;
     return {
       schemaVersion: Math.max(1, Math.trunc(safeNum(rawVer, 1))),
       inventory: filterObjArray(parsed.inventory).map(normalizeInventoryItem),
-      recipes: Array.isArray(parsed.recipes) ? filterObjArray(parsed.recipes) : null,
-      settings: isPlainObj(parsed.settings) ? parsed.settings : null,
-      brewLogs: Array.isArray(parsed.brewLogs) ? filterObjArray(parsed.brewLogs) : [],
+      recipes: Array.isArray(parsed.recipes) ? filterObjArray(parsed.recipes).map(stripUnsafeKeys) : null,
+      settings: isPlainObj(parsed.settings) ? stripUnsafeKeys(parsed.settings) : null,
+      brewLogs: Array.isArray(parsed.brewLogs) ? filterObjArray(parsed.brewLogs).map(normalizeBrewLog) : [],
       notes: Array.isArray(parsed.notes) ? parsed.notes.filter((n) => typeof n === 'string' && n.trim() !== '') : null,
-      favorites: isPlainObj(parsed.favorites) ? parsed.favorites : null,
-      wishlist: Array.isArray(parsed.wishlist) ? filterObjArray(parsed.wishlist) : null,
-      photos: Array.isArray(parsed.photos) ? filterObjArray(parsed.photos) : null
+      favorites: isPlainObj(parsed.favorites) ? stripUnsafeKeys(parsed.favorites) : null,
+      wishlist: Array.isArray(parsed.wishlist) ? filterObjArray(parsed.wishlist).map(normalizeWishlistItem) : null,
+      photos: Array.isArray(parsed.photos) ? filterObjArray(parsed.photos).map(stripUnsafeKeys) : null
     };
   }
 
@@ -942,6 +1006,26 @@
       reason = 'สายอูมามิละมุนลึก หอมสดใส เหมาะชง Usucha 80°C ดึงรสแท้ 🌿';
       suggestedDrink = 'Usucha (ชงใส)';
       suggestedGrams = 2;
+    } else if (mood === 'coconut') {
+      const filtered = active.filter((m) => {
+        const tags = normalizeTags(m.tags);
+        return m.tier === 'Daily Driver'
+          || tags.includes('daily-latte')
+          || /coconut|มะพร้าว|latte/i.test(`${m.name || ''} ${m.note || ''} ${m.bestDrink || ''} ${tags.join(' ')}`);
+      });
+      const openedMatches = filtered.filter((m) => m.status === 'opened');
+      candidates = openedMatches.length ? openedMatches : (filtered.length ? filtered : active);
+      reason = 'บอดี้ชัดคุ้มค่า เข้ากับน้ำมะพร้าวน้ำหอมสด สดชื่นไม่กลบกลิ่นชา 🥥';
+      suggestedDrink = 'Coconut Matcha';
+      suggestedGrams = 4;
+    } else if (mood === 'opened') {
+      const openedPool = active.filter((m) => m.status === 'opened');
+      candidates = openedPool.length ? openedPool : active;
+      reason = openedPool.length
+        ? 'กำลังเปิดชิมอยู่ แนะนำชงเคลียร์ให้ทันความสด 🍵'
+        : 'ยังไม่มีกระปุกเปิด เลือกตัวที่พร้อมชงที่สุดในคลัง ✨';
+      suggestedDrink = 'Matcha Latte';
+      suggestedGrams = 4;
     } else if (mood === 'budget') {
       candidates.sort((a, b) => perGram(a) - perGram(b));
       const picked = candidates[0];
@@ -960,10 +1044,12 @@
 
     const r = Math.max(0, Math.min(0.999999, safeNum(typeof rng === 'function' ? rng() : Math.random(), 0)));
     const picked = candidates[Math.floor(r * candidates.length)] || active[0];
-    const preferredDrink = picked.bestDrink || picked.tasting?.bestDrink;
-    if (preferredDrink) {
-      suggestedDrink = preferredDrink;
-      suggestedGrams = inferDrinkType(preferredDrink) === 'pure' ? 2 : 4;
+    if (mood !== 'coconut') {
+      const preferredDrink = picked.bestDrink || picked.tasting?.bestDrink;
+      if (preferredDrink) {
+        suggestedDrink = preferredDrink;
+        suggestedGrams = inferDrinkType(preferredDrink) === 'pure' ? 2 : 4;
+      }
     }
     return { item: picked, mood, reason, suggestedDrink, suggestedGrams };
   }
@@ -1129,7 +1215,7 @@
     let totalGrams = 0;
     let totalHomeCost = 0;
     let totalSaved = 0;
-    const brandCounts = {};
+    const brandCounts = new Map();
 
     monthLogs.forEach((l) => {
       totalGrams += Math.max(0, safeNum(l.gramsUsed, 0));
@@ -1137,12 +1223,12 @@
       totalHomeCost += cost;
       totalSaved += Math.max(0, cafeAvg - cost);
       const name = String(l.matchaName || 'Matcha').trim() || 'Matcha';
-      brandCounts[name] = (brandCounts[name] || 0) + 1;
+      brandCounts.set(name, (brandCounts.get(name) || 0) + 1);
     });
 
     let topBrand = null;
     let topBrandCups = 0;
-    Object.entries(brandCounts).forEach(([name, count]) => {
+    brandCounts.forEach((count, name) => {
       if (count > topBrandCups) {
         topBrand = name;
         topBrandCups = count;
@@ -1464,6 +1550,150 @@
     return `${cleanPrefix}-${seg()}-${seg()}-${seg()}`;
   }
 
+  function calcTinConsumptionPacing(item, gramsPerCup = 4, nowMs = Date.now()) {
+    const emptyRes = {
+      cupsLeft: 0,
+      elapsedDays: 0,
+      recommendedFinishDays: null,
+      cupsPerWeekNeeded: 0,
+      isOverdue: false
+    };
+    if (!item || typeof item !== 'object' || Array.isArray(item)) return emptyRes;
+    const gCup = Math.max(0.5, safeNum(gramsPerCup, 4));
+    const grams = Math.max(0, safeNum(item.grams, 0));
+    if (grams <= 0 || item.status === 'empty') return emptyRes;
+    const finiteRound1 = (v) => {
+      if (!Number.isFinite(v)) return Number.MAX_SAFE_INTEGER;
+      const rounded = Number(v.toFixed(1));
+      return Number.isFinite(rounded) ? rounded : Number.MAX_SAFE_INTEGER;
+    };
+    const cupsLeft = finiteRound1(grams / gCup);
+    if (item.status !== 'opened') {
+      return {
+        cupsLeft,
+        elapsedDays: 0,
+        recommendedFinishDays: null,
+        cupsPerWeekNeeded: 0,
+        isOverdue: false
+      };
+    }
+    const now = nowMs instanceof Date
+      ? (Number.isNaN(nowMs.getTime()) ? Date.now() : nowMs.getTime())
+      : safeNum(nowMs, Date.now());
+    const parsedOpened = item.openedAt ? parseLocalDate(item.openedAt) : null;
+    const openedMs = parsedOpened ? parsedOpened.getTime() : now;
+    const elapsedDays = Number.isNaN(openedMs) ? 0 : Math.max(0, Math.floor((now - openedMs) / 86400000));
+    const recommendedFinishDays = Math.max(0, 60 - elapsedDays);
+    const isOverdue = recommendedFinishDays === 0 && cupsLeft > 0;
+    const cupsPerWeekNeeded = cupsLeft <= 0
+      ? 0
+      : (recommendedFinishDays > 0
+          ? finiteRound1((cupsLeft / recommendedFinishDays) * 7)
+          : cupsLeft);
+    return {
+      cupsLeft,
+      elapsedDays,
+      recommendedFinishDays,
+      cupsPerWeekNeeded,
+      isOverdue
+    };
+  }
+
+  function calcBrewMixStats(brewLogs) {
+    const zero = {
+      totalCups: 0,
+      latteCups: 0,
+      pureCups: 0,
+      coconutCups: 0,
+      avgCostThb: 0,
+      avgGramsPerCup: 0,
+      topDrink: null
+    };
+    if (!Array.isArray(brewLogs)) return zero;
+    const logs = brewLogs.filter((l) => Boolean(l && typeof l === 'object' && !Array.isArray(l)));
+    if (!logs.length) return zero;
+
+    let latteCups = 0;
+    let pureCups = 0;
+    let coconutCups = 0;
+    let totalCost = 0;
+    let totalGrams = 0;
+    const drinkCounts = new Map();
+
+    for (let i = 0; i < logs.length; i++) {
+      const log = logs[i];
+      const dtype = String(log.drinkType || inferDrinkType(log.drinkName)).toLowerCase();
+      if (dtype === 'coconut') coconutCups++;
+      else if (dtype === 'pure' || dtype === 'usucha' || dtype === 'koicha') pureCups++;
+      else latteCups++;
+
+      totalCost += Math.max(0, safeNum(log.costThb, 0));
+      totalGrams += Math.max(0, safeNum(log.gramsUsed, 0));
+
+      const fallbackDrink = dtype === 'coconut'
+        ? 'Coconut Matcha'
+        : ((dtype === 'pure' || dtype === 'usucha' || dtype === 'koicha') ? 'Usucha' : 'Matcha Latte');
+      const label = String(log.drinkName || '').trim() || fallbackDrink;
+      drinkCounts.set(label, (drinkCounts.get(label) || 0) + 1);
+    }
+
+    let topDrink = null;
+    let topCount = 0;
+    drinkCounts.forEach((count, name) => {
+      if (count > topCount) {
+        topDrink = name;
+        topCount = count;
+      }
+    });
+
+    const totalCups = logs.length;
+    return {
+      totalCups,
+      latteCups,
+      pureCups,
+      coconutCups,
+      avgCostThb: Number((totalCost / totalCups).toFixed(2)),
+      avgGramsPerCup: Number((totalGrams / totalCups).toFixed(2)),
+      topDrink
+    };
+  }
+
+  function getRepeatLastBrewPreset(brewLogs, inventory) {
+    if (!Array.isArray(brewLogs) || !Array.isArray(inventory)) return null;
+    const tinById = new Map();
+    for (let i = 0; i < inventory.length; i++) {
+      const m = inventory[i];
+      if (!m || typeof m !== 'object' || Array.isArray(m)) continue;
+      if (m.id === undefined || m.id === null || m.id === '') continue;
+      const g = Math.max(0, safeNum(m.grams, 0));
+      if (g > 0 && m.status !== 'empty') {
+        tinById.set(String(m.id), m);
+      }
+    }
+    if (!tinById.size) return null;
+
+    for (let i = brewLogs.length - 1; i >= 0; i--) {
+      const log = brewLogs[i];
+      if (!log || typeof log !== 'object' || Array.isArray(log)) continue;
+      if (log.noStockDeduct === true || !log.matchaId) continue;
+      const item = tinById.get(String(log.matchaId));
+      if (!item) continue;
+      const itemGrams = Math.max(0, safeNum(item.grams, 0));
+      if (itemGrams <= 0 || item.status === 'empty') continue;
+      const gramsUsed = Number(Math.min(itemGrams, Math.max(0.5, safeNum(log.gramsUsed, 4))).toFixed(2));
+      const drinkName = String(log.drinkName || item.bestDrink || (item.tasting && item.tasting.bestDrink) || 'Matcha Latte').trim() || 'Matcha Latte';
+      const drinkType = String(log.drinkType || inferDrinkType(drinkName)).toLowerCase();
+      return {
+        matchaId: item.id,
+        matchaName: String(item.name || log.matchaName || 'Matcha'),
+        drinkName,
+        drinkType,
+        gramsUsed
+      };
+    }
+    return null;
+  }
+
   const engine = {
     safeNum,
     escapeHtml,
@@ -1478,6 +1708,9 @@
     applyRestockLot,
     calcMatchaPersona,
     pickDailyMatcha,
+    calcTinConsumptionPacing,
+    calcBrewMixStats,
+    getRepeatLastBrewPreset,
     compareTwoMatchas,
     generateMatchaIcs,
     calcMonthlyRecap,

@@ -3,6 +3,34 @@
   const DB_VERSION = 1;
   const PHOTO_STORE = 'photos';
   let dbPromise = null;
+  let _photoSeq = 0;
+
+  function normalizePhotoRecord(photo) {
+    const raw = photo && typeof photo === 'object' && !Array.isArray(photo) ? photo : {};
+    const cleanStr = (v, maxLen) => {
+      if (v === null || v === undefined || typeof v === 'object' || typeof v === 'boolean') return '';
+      const s = String(v).trim();
+      return maxLen && s.length > maxLen ? s.slice(0, maxLen) : s;
+    };
+    const rawId = cleanStr(raw.id, 128);
+    const id = rawId || `photo_${Date.now()}_${++_photoSeq}`;
+    const rawCreated = (raw.createdAt === null || raw.createdAt === undefined || raw.createdAt === '' || typeof raw.createdAt === 'boolean' || typeof raw.createdAt === 'object')
+      ? NaN
+      : Number(raw.createdAt);
+    const createdAt = Number.isFinite(rawCreated) && rawCreated > 0 ? Math.trunc(rawCreated) : Date.now();
+    const dataUrl = typeof raw.dataUrl === 'string' ? raw.dataUrl.trim() : '';
+    return {
+      ...raw,
+      id,
+      createdAt,
+      date: cleanStr(raw.date, 32),
+      matchaId: cleanStr(raw.matchaId, 128),
+      matchaName: cleanStr(raw.matchaName, 160),
+      caption: cleanStr(raw.caption, 300),
+      dataUrl,
+      cloudSynced: Boolean(raw.cloudSynced)
+    };
+  }
 
   function openMediaDb() {
     if (dbPromise) return dbPromise;
@@ -88,7 +116,8 @@
       };
       try {
         const tx = db.transaction(PHOTO_STORE, 'readwrite');
-        tx.objectStore(PHOTO_STORE).put({ createdAt: Date.now(), ...photo });
+        const normalized = normalizePhotoRecord(photo);
+        tx.objectStore(PHOTO_STORE).put(normalized);
         tx.oncomplete = () => done({ ok: true });
         tx.onerror = () => done({ ok: false, error: tx.error });
         tx.onabort = () => done({ ok: false, error: tx.error || new Error('Transaction aborted') });
@@ -137,8 +166,15 @@
         store.clear();
         const now = Date.now();
         list.forEach((p, idx) => {
-          if (p && p.id && p.dataUrl) {
-            store.put({ createdAt: p.createdAt || (now - idx), ...p });
+          if (p && typeof p === 'object' && p.id && p.dataUrl) {
+            const hasValidCreated = p.createdAt !== null && p.createdAt !== undefined && p.createdAt !== '' && typeof p.createdAt !== 'boolean' && typeof p.createdAt !== 'object' && Number.isFinite(Number(p.createdAt)) && Number(p.createdAt) > 0;
+            const normalized = normalizePhotoRecord({
+              ...p,
+              createdAt: hasValidCreated ? Number(p.createdAt) : (now - idx)
+            });
+            if (normalized.dataUrl) {
+              store.put(normalized);
+            }
           }
         });
         tx.oncomplete = () => done({ ok: true });
@@ -179,13 +215,19 @@
     }
   }
 
-  root.EVE_MATCHA_STORAGE = {
+  const storage = {
     openMediaDb,
     loadAllPhotos,
     savePhoto,
     deletePhoto,
     replaceAllPhotos,
     saveAppState,
-    getLocalStorageUsage
+    getLocalStorageUsage,
+    normalizePhotoRecord
   };
+
+  root.EVE_MATCHA_STORAGE = storage;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = storage;
+  }
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -10,7 +10,7 @@ const MAX_JSON_DEPTH = 6;
 const MAX_JSON_NODES = 1_000;
 
 const PHOTO_ID_RE = /^[a-zA-Z0-9_-]{3,64}$/;
-const DATA_URL_RE = /^data:image\/(jpeg|webp|png);base64,([A-Za-z0-9+/]{16,}={0,2})$/;
+const DATA_URL_RE = /^data:image\/(jpeg|webp|png);base64,([A-Za-z0-9+/]{16,}={0,2})$/i;
 
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const RATE_LIMIT_MAX_REQUESTS = 60;
@@ -180,6 +180,13 @@ function jsonResp(data, status = 200, extraHeaders = null) {
   return Response.json(data, { status, headers });
 }
 
+function utf8ByteLength(text) {
+  if (typeof Buffer !== 'undefined' && typeof Buffer.byteLength === 'function') {
+    return Buffer.byteLength(text, 'utf8');
+  }
+  return new TextEncoder().encode(text).length;
+}
+
 function isPlainObject(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const proto = Object.getPrototypeOf(value);
@@ -200,7 +207,7 @@ function sanitizeText(raw, maxLen, fallback = '') {
 }
 
 function isValidPhotoId(id) {
-  return typeof id === 'string' && PHOTO_ID_RE.test(id);
+  return typeof id === 'string' && PHOTO_ID_RE.test(id) && !FORBIDDEN_KEYS.has(id);
 }
 
 function validateDataUrl(raw) {
@@ -360,7 +367,7 @@ async function readBodyWithLimit(request, maxBytes) {
   }
 
   const text = await request.text();
-  const bytes = Buffer.byteLength(text, 'utf8');
+  const bytes = utf8ByteLength(text);
   if (bytes > maxBytes) {
     return { ok: false, status: 413, error: 'Request payload too large' };
   }
@@ -575,7 +582,9 @@ export async function POST(request) {
     const photo = photoCheck.photo;
     const indexPath = photosIndexPath(auth.hash);
     const existingIndex = await readJsonBlob(indexPath);
-    const existingItems = normalizeIndexItems(existingIndex).filter((item) => item.id !== photo.id);
+    const normalizedExisting = normalizeIndexItems(existingIndex);
+    const hadExistingPhoto = normalizedExisting.some((item) => item.id === photo.id);
+    const existingItems = normalizedExisting.filter((item) => item.id !== photo.id);
 
     const metaEntry = {
       id: photo.id,
@@ -602,6 +611,15 @@ export async function POST(request) {
       const prunedPaths = pruned
         .filter((item) => item.id !== photo.id)
         .map((item) => photoBlobPath(auth.hash, item.id));
+      if (prunedPaths.length > 0) {
+        await safeDeleteBlobs(prunedPaths);
+      }
+    } else if (hadExistingPhoto || normalizedExisting.length > MAX_PHOTOS) {
+      await writeJsonBlob(indexPath, {
+        updatedAt: new Date().toISOString(),
+        items: kept
+      });
+      const prunedPaths = pruned.map((item) => photoBlobPath(auth.hash, item.id));
       if (prunedPaths.length > 0) {
         await safeDeleteBlobs(prunedPaths);
       }
@@ -634,7 +652,10 @@ export async function DELETE(request) {
 
     let photoId = '';
     try {
-      const url = new URL(request.url);
+      if (typeof request.url !== 'string' || !request.url) {
+        throw new Error('Missing URL');
+      }
+      const url = new URL(request.url, 'http://localhost');
       photoId = url.searchParams.get('id') || '';
     } catch {
       outcome = 'invalid';

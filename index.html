@@ -44,7 +44,7 @@
               <div class="text-[11px] font-medium" style="color: var(--text-secondary);">Kyoto Tea Salon Studio</div>
             </div>
           </div>
-          <button id="btnCloseSidebar" type="button" class="lg:hidden p-1.5 rounded-lg hover:bg-black/5" aria-label="ปิดเมนู">
+          <button id="btnCloseSidebar" type="button" class="modal-close-btn lg:hidden p-1.5 rounded-lg hover:bg-black/5" aria-label="ปิดเมนู">
             <i data-lucide="x" class="w-4 h-4"></i>
           </button>
         </div>
@@ -55,26 +55,32 @@
           <button type="button" data-tab="overview" class="nav-item active">
             <i data-lucide="layout-dashboard" class="w-4 h-4 shrink-0"></i>
             <span>ภาพรวมพอร์ต</span>
+            <kbd class="shortcut-hint hidden lg:inline-flex ml-auto" aria-hidden="true">1</kbd>
           </button>
           <button type="button" data-tab="inventory" class="nav-item">
             <i data-lucide="package" class="w-4 h-4 shrink-0"></i>
             <span>คลังมัทฉะ &amp; คิว BBF</span>
+            <kbd class="shortcut-hint hidden lg:inline-flex ml-auto" aria-hidden="true">2</kbd>
           </button>
           <button type="button" data-tab="brew" class="nav-item">
             <i data-lucide="cup-soda" class="w-4 h-4 shrink-0"></i>
             <span>สูตรชง, จับเวลา &amp; ดีล</span>
+            <kbd class="shortcut-hint hidden lg:inline-flex ml-auto" aria-hidden="true">3</kbd>
           </button>
           <button type="button" data-tab="tasting" class="nav-item">
             <i data-lucide="sparkles" class="w-4 h-4 shrink-0"></i>
             <span>แผนชิม 5 ด้าน</span>
+            <kbd class="shortcut-hint hidden lg:inline-flex ml-auto" aria-hidden="true">4</kbd>
           </button>
           <button type="button" data-tab="wishlist" class="nav-item">
             <i data-lucide="heart" class="w-4 h-4 shrink-0"></i>
             <span>ลิสต์อยากลอง (Wishlist)</span>
+            <kbd class="shortcut-hint hidden lg:inline-flex ml-auto" aria-hidden="true">5</kbd>
           </button>
           <button type="button" data-tab="strategy" class="nav-item">
             <i data-lucide="sliders-horizontal" class="w-4 h-4 shrink-0"></i>
             <span>กลยุทธ์ &amp; สูตรต้นทุน</span>
+            <kbd class="shortcut-hint hidden lg:inline-flex ml-auto" aria-hidden="true">6</kbd>
           </button>
         </nav>
       </div>
@@ -143,12 +149,13 @@
           <button id="btnOpenAddModal" type="button" class="h-9 px-3 sm:px-4 rounded-xl matcha-gradient text-white text-xs font-bold shadow-sm hover:opacity-95 transition flex items-center gap-1.5">
             <i data-lucide="plus" class="w-4 h-4"></i>
             <span>เพิ่มมัทฉะ</span>
+            <kbd class="shortcut-hint shortcut-hint-on-dark hidden lg:inline-flex" aria-hidden="true">N</kbd>
           </button>
         </div>
       </header>
 
       <!-- Main Workspace -->
-      <main class="main-workspace flex-1 p-4 sm:p-6 max-w-6xl w-full mx-auto space-y-6">
+      <main class="main-workspace flex-1 p-4 sm:p-6 max-w-6xl xl:max-w-7xl w-full mx-auto space-y-6">
 
         <!-- ==================== TAB 1: OVERVIEW ==================== -->
         <section id="tab-overview" class="tab-panel space-y-5">
@@ -196,8 +203,12 @@
                   คลังมัทฉะส่วนตัว • บริหารความสดช่องฟรีซ/ตู้เย็น • กราฟต้นทุนและสถิติการชงแบบมือโปร
                 </p>
                 <div class="flex flex-wrap items-center gap-2 pt-1.5">
-                  <button id="btnHeroQuickBrew" type="button" class="gold-shimmer-btn px-4 py-2.5 rounded-xl text-xs font-extrabold transition">
-                    🍵 ชงแก้ววันนี้
+                  <button id="btnHeroQuickBrew" type="button" class="gold-shimmer-btn px-4 py-2.5 rounded-xl text-xs font-extrabold transition inline-flex items-center gap-1.5">
+                    <span>🍵 ชงแก้ววันนี้</span>
+                    <kbd class="shortcut-hint shortcut-hint-on-gold hidden lg:inline-flex" aria-hidden="true">B</kbd>
+                  </button>
+                  <button id="btnRepeatLastBrew" type="button" class="hidden px-3.5 py-2.5 rounded-xl hero-glass text-[#F6E9CC] hover:bg-white/15 text-xs font-bold transition">
+                    ⚡ ซ้ำแก้วล่าสุด
                   </button>
                   <button id="btnOpenMoodPicker" type="button" class="px-3.5 py-2.5 rounded-xl hero-glass text-[#F6E9CC] hover:bg-white/15 text-xs font-bold transition">
                     🎲 วันนี้ชงตัวไหนดี?
@@ -266,9 +277,9 @@
           </div>
 
           <!-- Animated Chawan Bowl Caffeine Gauge + 30-Day Tea Ritual Heatmap -->
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
             <!-- Animated Chawan Matcha Bowl Gauge -->
-            <div class="lg:col-span-6 surface-card rounded-2xl p-5 flex flex-col justify-between gap-4">
+            <div class="md:col-span-6 surface-card rounded-2xl p-5 flex flex-col justify-between gap-4">
               <div class="flex items-start justify-between gap-2">
                 <div>
                   <h2 class="text-sm font-extrabold">Chawan คาเฟอีน &amp; L-Theanine วันนี้</h2>
@@ -340,7 +351,7 @@
             </div>
 
             <!-- 30-Day Tea Ritual Heatmap & Brew Streak -->
-            <div class="lg:col-span-6 surface-card rounded-2xl p-5 flex flex-col justify-between gap-3">
+            <div class="md:col-span-6 surface-card rounded-2xl p-5 flex flex-col justify-between gap-3">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h2 class="text-sm font-extrabold">ปฏิทินชงมัทฉะ 30 วันล่าสุด (แตะแต่ละวันเพื่อแก้ไขได้)</h2>
@@ -369,7 +380,7 @@
           </div>
 
           <!-- Per-Cup Cost + Stock Guardrail -->
-          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div class="surface-card rounded-2xl p-5 space-y-4">
               <div class="flex items-center justify-between">
                 <div>
@@ -432,8 +443,8 @@
           </div>
 
           <!-- Rich Charts Section: 3-Tier Doughnut + Brand Cost Ranking -->
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-            <div class="lg:col-span-5 surface-card rounded-2xl p-5 space-y-4">
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+            <div class="md:col-span-5 surface-card rounded-2xl p-5 space-y-4">
               <div class="flex items-center justify-between">
                 <div>
                   <h2 class="text-sm font-extrabold">สัดส่วนพอร์ต 3 Tier</h2>
@@ -451,7 +462,7 @@
               <div id="tierBreakdownList" class="space-y-2.5"></div>
             </div>
 
-            <div class="lg:col-span-7 surface-card rounded-2xl p-5 space-y-3 flex flex-col justify-between">
+            <div class="md:col-span-7 surface-card rounded-2xl p-5 space-y-3 flex flex-col justify-between">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h2 class="text-sm font-extrabold">กราฟเทียบต้นทุนต่อกรัม (฿/g) รายแบรนด์</h2>
@@ -466,8 +477,8 @@
           </div>
 
           <!-- Monthly Matcha Recap + Achievement Stamp Book -->
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-            <div class="lg:col-span-5 surface-card rounded-2xl p-5 flex flex-col justify-between space-y-4">
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+            <div class="md:col-span-5 surface-card rounded-2xl p-5 flex flex-col justify-between space-y-4">
               <div class="flex items-start justify-between gap-2">
                 <div>
                   <h2 class="text-sm font-extrabold">🗓️ สรุปประจำเดือนนี้ (Monthly Recap)</h2>
@@ -495,7 +506,7 @@
               </div>
             </div>
 
-            <div class="lg:col-span-7 surface-card rounded-2xl p-5 space-y-3">
+            <div class="md:col-span-7 surface-card rounded-2xl p-5 space-y-3">
               <div class="flex items-center justify-between gap-2">
                 <div>
                   <h2 class="text-sm font-extrabold">🏆 บัตรสะสมแสตมป์ &amp; เหรียญสายมัทฉะ</h2>
@@ -555,7 +566,7 @@
                 <h2 class="text-sm font-extrabold">คิวเปิดกระปุกถัดไป (เรียงตามวันหมดอายุ BBF ใกล้สุด)</h2>
                 <p class="text-xs" style="color: var(--text-secondary);">แช่ช่องฟรีซเก็บได้ 1 ปี (พักให้หายเย็นก่อนเปิด) • เปิดแล้วแช่ตู้เย็นธรรมดานับความสด 1–2 เดือน</p>
               </div>
-              <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+              <div class="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
                 <button id="btnExportStockCardFromInv" type="button" class="px-3 py-1.5 rounded-xl matcha-gradient text-white text-[11px] font-bold hover:opacity-95 transition flex items-center gap-1.5">
                   <span>📸 การ์ดสรุปคลัง &amp; สถิติ</span>
                 </button>
@@ -570,7 +581,8 @@
           <!-- Filter & Search Bar -->
           <div class="surface-card rounded-2xl p-4 flex flex-wrap items-center gap-2.5">
             <div class="relative flex-1 min-w-[180px]">
-              <input id="invSearchInput" type="text" placeholder="ค้นหาแบรนด์ แหล่งปลูก หรือหมายเหตุ..." class="input-clean w-full rounded-xl px-3.5 py-2 text-xs" />
+              <input id="invSearchInput" type="text" placeholder="ค้นหาแบรนด์ แหล่งปลูก หรือหมายเหตุ..." class="input-clean w-full rounded-xl px-3.5 lg:pr-8 py-2 text-xs" />
+              <kbd class="shortcut-hint hidden lg:inline-flex absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">/</kbd>
             </div>
             <select id="invTierFilter" class="input-clean rounded-xl px-3 py-2 text-xs font-semibold">
               <option value="ALL">ทุก Tier</option>
@@ -591,6 +603,11 @@
               <option value="bbfAsc">BBF ใกล้หมดอายุก่อน</option>
               <option value="gramsDesc">คงเหลือมากสุด</option>
             </select>
+            <label for="invHideEmptyToggle" class="inline-flex items-center gap-2 px-3 py-2 rounded-xl surface-card text-xs font-semibold cursor-pointer select-none min-h-[36px]">
+              <input id="invHideEmptyToggle" type="checkbox" class="rounded accent-[#2C6147] w-4 h-4 cursor-pointer" />
+              <span>ซ่อนกระปุกหมด</span>
+              <span id="invHiddenEmptyCount" class="hidden font-mono-num text-[10px] px-1.5 py-0.5 rounded-full badge-neutral">0</span>
+            </label>
           </div>
 
           <!-- Collection Tag Filter Bar -->
@@ -633,8 +650,8 @@
           </div>
 
           <!-- Sub-tab 3R: Smart Brew Ratio Calculator (S/M/L + Strength + Base) -->
-          <div id="subtab-ratio" class="subtab-panel hidden grid grid-cols-1 lg:grid-cols-12 gap-4">
-            <div class="lg:col-span-6 surface-card rounded-2xl p-5 space-y-4">
+          <div id="subtab-ratio" class="subtab-panel hidden grid grid-cols-1 md:grid-cols-12 gap-4">
+            <div class="md:col-span-6 surface-card rounded-2xl p-5 space-y-4">
               <div>
                 <h2 class="text-sm font-extrabold">เครื่องคำนวณสัดส่วนชง (Matcha Ratio Studio)</h2>
                 <p class="text-xs" style="color: var(--text-secondary);">เลือกไซส์แก้ว ระดับความเข้ม และฐานเครื่องดื่ม ระบบคำนวณกรัม น้ำอุ่น นม และน้ำแข็งให้เป๊ะ</p>
@@ -669,7 +686,7 @@
               </div>
             </div>
 
-            <div class="lg:col-span-6 surface-card rounded-2xl p-5 flex flex-col justify-between gap-4">
+            <div class="md:col-span-6 surface-card rounded-2xl p-5 flex flex-col justify-between gap-4">
               <div class="flex flex-col sm:flex-row items-center gap-5">
                 <!-- Visual Layered Glass SVG -->
                 <div id="ratioGlassVisual" class="w-32 h-40 shrink-0 flex items-center justify-center"></div>
@@ -707,8 +724,8 @@
           </div>
 
           <!-- Sub-tab 3A: Recipes -->
-          <div id="subtab-recipes" class="subtab-panel grid grid-cols-1 lg:grid-cols-12 gap-4">
-            <div class="lg:col-span-5 surface-card rounded-2xl p-4 space-y-3">
+          <div id="subtab-recipes" class="subtab-panel grid grid-cols-1 md:grid-cols-12 gap-4">
+            <div class="md:col-span-5 surface-card rounded-2xl p-4 space-y-3">
               <div class="flex items-center justify-between gap-2">
                 <select id="recipeCatFilter" class="input-clean rounded-xl px-3 py-1.5 text-xs font-semibold flex-1">
                   <option value="ALL">ทุกหมวดหมู่</option>
@@ -721,11 +738,11 @@
               <div id="recipeList" class="space-y-2 max-h-[520px] overflow-y-auto pr-1"></div>
             </div>
 
-            <div id="recipeDetailCard" class="lg:col-span-7 surface-card rounded-2xl p-5 space-y-4"></div>
+            <div id="recipeDetailCard" class="md:col-span-7 surface-card rounded-2xl p-5 space-y-4"></div>
           </div>
 
           <!-- Sub-tab 3B: Daily Picker & Chasen Timer -->
-          <div id="subtab-picker" class="subtab-panel hidden grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div id="subtab-picker" class="subtab-panel hidden grid grid-cols-1 md:grid-cols-2 gap-4">
             <div class="surface-card rounded-2xl p-5 space-y-4">
               <div>
                 <h2 class="text-sm font-extrabold">วันนี้ดื่มสไตล์ไหนดี?</h2>
@@ -752,7 +769,8 @@
                 </svg>
                 <div id="timerDisplay" class="absolute text-3xl font-extrabold font-mono-num tracking-tight">00:30</div>
               </div>
-              <div class="flex items-center gap-2">
+              <div class="flex flex-wrap items-center justify-center gap-2">
+                <button type="button" data-timer-sec="15" class="timer-preset px-3 py-1.5 rounded-lg surface-card text-xs font-bold">15s</button>
                 <button type="button" data-timer-sec="20" class="timer-preset px-3 py-1.5 rounded-lg surface-card text-xs font-bold">20s</button>
                 <button type="button" data-timer-sec="30" class="timer-preset px-3 py-1.5 rounded-lg surface-card text-xs font-bold">30s</button>
                 <button type="button" data-timer-sec="45" class="timer-preset px-3 py-1.5 rounded-lg surface-card text-xs font-bold">45s</button>
@@ -766,13 +784,23 @@
           </div>
 
           <!-- Sub-tab 3C: Deal & Coupon Checker -->
-          <div id="subtab-deal" class="subtab-panel hidden grid grid-cols-1 lg:grid-cols-12 gap-4">
-            <div class="lg:col-span-7 surface-card rounded-2xl p-5 space-y-3">
+          <div id="subtab-deal" class="subtab-panel hidden grid grid-cols-1 md:grid-cols-12 gap-4">
+            <div class="md:col-span-7 surface-card rounded-2xl p-5 space-y-3">
               <h2 class="text-sm font-extrabold">เช็กดีล &amp; โค้ดส่วนลดก่อนกดซื้อ</h2>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                <div class="sm:col-span-2">
-                  <label class="block font-semibold mb-1">ชื่อแบรนด์ / รุ่นที่เล็งไว้</label>
-                  <input id="dealName" type="text" placeholder="เช่น Marukyu Aoarashi 40g" class="input-clean w-full rounded-xl px-3 py-2" />
+                <div class="sm:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div class="sm:col-span-2">
+                    <label for="dealName" class="block font-semibold mb-1">ชื่อแบรนด์ / รุ่นที่เล็งไว้</label>
+                    <input id="dealName" type="text" placeholder="เช่น Marukyu Aoarashi 40g" class="input-clean w-full rounded-xl px-3 py-2" />
+                  </div>
+                  <div>
+                    <label for="dealCurrency" class="block font-semibold mb-1">สกุลเงินดีล</label>
+                    <select id="dealCurrency" class="input-clean w-full rounded-xl px-3 py-2 font-mono-num font-bold">
+                      <option value="THB" selected>฿ THB</option>
+                      <option value="JPY">¥ JPY</option>
+                      <option value="USD">$ USD</option>
+                    </select>
+                  </div>
                 </div>
                 <div>
                   <label class="block font-semibold mb-1">ราคาป้ายก่อนลด (บาท)</label>
@@ -825,7 +853,7 @@
               </div>
             </div>
 
-            <div class="lg:col-span-5 surface-card rounded-2xl p-5 flex flex-col justify-between space-y-4">
+            <div class="md:col-span-5 surface-card rounded-2xl p-5 flex flex-col justify-between space-y-4">
               <div class="space-y-3">
                 <div class="flex items-center justify-between">
                   <h3 class="text-sm font-extrabold">ผลประเมินดีลนี้</h3>
@@ -860,18 +888,23 @@
                   </div>
                 </div>
               </div>
-              <button id="btnAddDealToInventory" type="button" class="w-full py-2.5 rounded-xl matcha-gradient text-white text-xs font-bold hover:opacity-95 transition">
-                + กดซื้อแล้ว — เพิ่มลงคลังมัทฉะเลย
-              </button>
+              <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 gap-2">
+                <button id="btnAddDealToInventory" type="button" class="w-full py-2.5 px-3 rounded-xl matcha-gradient text-white text-xs font-bold hover:opacity-95 transition">
+                  + กดซื้อแล้ว — เพิ่มลงคลังมัทฉะเลย
+                </button>
+                <button id="btnAddDealToWishlist" type="button" class="w-full py-2.5 px-3 rounded-xl surface-card text-xs font-bold hover:opacity-85 transition">
+                  ❤️ เซฟลง Wishlist
+                </button>
+              </div>
             </div>
           </div>
         </section>
 
         <!-- ==================== TAB 4: TASTING 5-AXIS & SCATTER ==================== -->
         <section id="tab-tasting" class="tab-panel hidden space-y-5">
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
             <!-- Scoring Form -->
-            <div class="lg:col-span-6 surface-card rounded-2xl p-5 space-y-4">
+            <div class="md:col-span-6 surface-card rounded-2xl p-5 space-y-4">
               <div>
                 <h2 class="text-sm font-extrabold">ให้คะแนนชิม 5 ด้าน</h2>
                 <p class="text-xs" style="color: var(--text-secondary);">เลือกมัทฉะแล้วเลื่อนคะแนน 0–5 เพื่อพล็อตกราฟเรดาร์</p>
@@ -916,7 +949,7 @@
             </div>
 
             <!-- Radar Chart -->
-            <div class="lg:col-span-6 surface-card rounded-2xl p-5 flex flex-col justify-between space-y-3">
+            <div class="md:col-span-6 surface-card rounded-2xl p-5 flex flex-col justify-between space-y-3">
               <div>
                 <h2 class="text-sm font-extrabold">กราฟเรดาร์รสชาติ 5 มิติ</h2>
                 <p class="text-xs" style="color: var(--text-secondary);">Aroma • Umami • Sweetness • Bitterness • Aftertaste</p>
@@ -942,8 +975,8 @@
           </div>
 
           <!-- Scatter Plot + Top 3 Favorites -->
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-            <div class="lg:col-span-7 surface-card rounded-2xl p-5 space-y-3">
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+            <div class="md:col-span-7 surface-card rounded-2xl p-5 space-y-3">
               <div>
                 <h2 class="text-sm font-extrabold">เมทริกซ์ความคุ้มค่า vs คะแนนชิม</h2>
                 <p id="scatterSubtitle" class="text-xs" style="color: var(--text-secondary);">แกน X = ต้นทุนผงต่อแก้ว • แกน Y = คะแนนความพึงพอใจเฉลี่ย</p>
@@ -956,7 +989,7 @@
               </div>
             </div>
 
-            <div class="lg:col-span-5 surface-card rounded-2xl p-5 space-y-3">
+            <div class="md:col-span-5 surface-card rounded-2xl p-5 space-y-3">
               <h2 class="text-sm font-extrabold">สรุป 3 ตัวโปรดหลัก (รอบซื้อซ้ำ)</h2>
               <div class="space-y-3 text-xs">
                 <div>
@@ -1105,7 +1138,7 @@
             <div id="themePalettePicker" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5"></div>
           </div>
 
-          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <!-- Cost Formula Settings -->
             <div class="surface-card rounded-2xl p-5 space-y-4">
               <h2 class="text-sm font-extrabold">โปรไฟล์สตูดิโอ &amp; สูตรคำนวณต้นทุน</h2>
@@ -1258,27 +1291,31 @@ create policy "allow_room_sync" on public.eve_matcha_sync
   </div>
 
   <!-- ==================== MOBILE BOTTOM NAV (iPhone PWA) ==================== -->
-  <nav class="mobile-bottom-nav fixed bottom-0 inset-x-0 z-30 lg:hidden px-2 pt-1.5" aria-label="เมนูลัดมือถือ">
-    <div class="grid grid-cols-5 gap-1 max-w-md mx-auto">
-      <button type="button" data-tab="overview" class="bottom-nav-item active">
-        <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+  <nav class="mobile-bottom-nav fixed bottom-0 inset-x-0 z-30 lg:hidden px-1 sm:px-2 pt-1.5" aria-label="เมนูลัดมือถือ">
+    <div class="grid grid-cols-6 gap-0.5 sm:gap-1 max-w-xl mx-auto">
+      <button type="button" data-tab="overview" class="bottom-nav-item active whitespace-nowrap">
+        <i data-lucide="layout-dashboard" class="w-4 h-4 shrink-0"></i>
         <span>ภาพรวม</span>
       </button>
-      <button type="button" data-tab="inventory" class="bottom-nav-item">
-        <i data-lucide="package" class="w-4 h-4"></i>
+      <button type="button" data-tab="inventory" class="bottom-nav-item whitespace-nowrap">
+        <i data-lucide="package" class="w-4 h-4 shrink-0"></i>
         <span>คลัง</span>
       </button>
-      <button type="button" data-tab="brew" class="bottom-nav-item">
-        <i data-lucide="cup-soda" class="w-4 h-4"></i>
-        <span>ชง &amp; ดีล</span>
+      <button type="button" data-tab="brew" class="bottom-nav-item whitespace-nowrap">
+        <i data-lucide="cup-soda" class="w-4 h-4 shrink-0"></i>
+        <span>ชง</span>
       </button>
-      <button type="button" data-tab="tasting" class="bottom-nav-item">
-        <i data-lucide="sparkles" class="w-4 h-4"></i>
-        <span>ชิม 5 ด้าน</span>
+      <button type="button" data-tab="tasting" class="bottom-nav-item whitespace-nowrap">
+        <i data-lucide="sparkles" class="w-4 h-4 shrink-0"></i>
+        <span>ชิม</span>
       </button>
-      <button type="button" data-tab="wishlist" class="bottom-nav-item">
-        <i data-lucide="heart" class="w-4 h-4"></i>
+      <button type="button" data-tab="wishlist" class="bottom-nav-item whitespace-nowrap">
+        <i data-lucide="heart" class="w-4 h-4 shrink-0"></i>
         <span>อยากลอง</span>
+      </button>
+      <button type="button" data-tab="strategy" class="bottom-nav-item whitespace-nowrap">
+        <i data-lucide="sliders-horizontal" class="w-4 h-4 shrink-0"></i>
+        <span>ตั้งค่า</span>
       </button>
     </div>
   </nav>
@@ -1288,7 +1325,7 @@ create policy "allow_room_sync" on public.eve_matcha_sync
     <div class="surface-card rounded-3xl w-full max-w-md max-h-[88dvh] overflow-y-auto p-5 sm:p-6 space-y-4">
       <div class="flex items-center justify-between">
         <h3 id="quickBrewTitle" class="text-base font-extrabold">🍵 บันทึกชงแก้วนี้</h3>
-        <button id="btnCloseQuickBrew" type="button" class="p-1.5 rounded-lg hover:bg-black/5" aria-label="ปิด"><i data-lucide="x" class="w-4 h-4"></i></button>
+        <button id="btnCloseQuickBrew" type="button" class="modal-close-btn p-1.5 rounded-lg hover:bg-black/5" aria-label="ปิด"><i data-lucide="x" class="w-4 h-4"></i></button>
       </div>
       <div class="space-y-3 text-xs">
         <div>
@@ -1340,7 +1377,7 @@ create policy "allow_room_sync" on public.eve_matcha_sync
     <div class="surface-card rounded-3xl w-full max-w-lg max-h-[88dvh] overflow-y-auto p-5 sm:p-6 space-y-4">
       <div class="flex items-center justify-between">
         <h3 id="matchaModalTitle" class="text-base font-extrabold">เพิ่มมัทฉะเข้าพอร์ต</h3>
-        <button id="btnCloseMatchaModal" type="button" class="p-1.5 rounded-lg hover:bg-black/5" aria-label="ปิด"><i data-lucide="x" class="w-4 h-4"></i></button>
+        <button id="btnCloseMatchaModal" type="button" class="modal-close-btn p-1.5 rounded-lg hover:bg-black/5" aria-label="ปิด"><i data-lucide="x" class="w-4 h-4"></i></button>
       </div>
       <input id="editMatchaId" type="hidden" />
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
@@ -1435,7 +1472,7 @@ create policy "allow_room_sync" on public.eve_matcha_sync
     <div class="surface-card rounded-3xl w-full max-w-md max-h-[88dvh] overflow-y-auto p-5 space-y-3">
       <div class="flex items-center justify-between">
         <h3 id="recipeModalTitle" class="text-base font-extrabold">เพิ่มสูตรชงส่วนตัว</h3>
-        <button id="btnCloseRecipeModal" type="button" class="p-1.5 rounded-lg hover:bg-black/5" aria-label="ปิด"><i data-lucide="x" class="w-4 h-4"></i></button>
+        <button id="btnCloseRecipeModal" type="button" class="modal-close-btn p-1.5 rounded-lg hover:bg-black/5" aria-label="ปิด"><i data-lucide="x" class="w-4 h-4"></i></button>
       </div>
       <input id="editRecipeId" type="hidden" />
       <div class="space-y-2.5 text-xs">
@@ -1508,7 +1545,7 @@ create policy "allow_room_sync" on public.eve_matcha_sync
           <h3 id="restockModalTitle" class="text-base font-extrabold">📦 เติมสต็อก (Restock ล็อตใหม่)</h3>
           <p id="restockSubtitle" class="text-xs mt-0.5" style="color: var(--text-secondary);"></p>
         </div>
-        <button id="btnCloseRestockModal" type="button" class="p-1.5 rounded-lg hover:bg-black/5" aria-label="ปิด"><i data-lucide="x" class="w-4 h-4"></i></button>
+        <button id="btnCloseRestockModal" type="button" class="modal-close-btn p-1.5 rounded-lg hover:bg-black/5" aria-label="ปิด"><i data-lucide="x" class="w-4 h-4"></i></button>
       </div>
       <input id="restockMatchaId" type="hidden" />
       <div class="grid grid-cols-2 gap-3 text-xs">
@@ -1565,7 +1602,7 @@ create policy "allow_room_sync" on public.eve_matcha_sync
     <div class="surface-card rounded-3xl w-full max-w-md max-h-[88dvh] overflow-y-auto p-5 space-y-3">
       <div class="flex items-center justify-between">
         <h3 id="exportPosterTitle" class="text-base font-extrabold">📸 การ์ดลง IG Story &amp; แชร์เพื่อน</h3>
-        <button id="btnCloseExportModal" type="button" class="p-1.5 rounded-lg hover:bg-black/5" aria-label="ปิด"><i data-lucide="x" class="w-4 h-4"></i></button>
+        <button id="btnCloseExportModal" type="button" class="modal-close-btn p-1.5 rounded-lg hover:bg-black/5" aria-label="ปิด"><i data-lucide="x" class="w-4 h-4"></i></button>
       </div>
 
       <!-- 5 Aesthetic Templates -->
@@ -1594,7 +1631,7 @@ create policy "allow_room_sync" on public.eve_matcha_sync
 
       <!-- Real Image Preview (Long-press on iPhone to Save to Photos!) -->
       <div class="rounded-2xl p-2 flex flex-col items-center justify-center" style="background-color: var(--bg-subtle);">
-        <img id="posterPreviewImg" src="" alt="Matcha Poster Preview" class="max-h-[42dvh] w-auto rounded-xl shadow-xl ring-1 ring-[#DFC184]/40 select-auto" />
+        <img id="posterPreviewImg" alt="Matcha Poster Preview" class="max-h-[42dvh] w-auto rounded-xl shadow-xl ring-1 ring-[#DFC184]/40 select-auto" />
       </div>
 
       <p class="text-[11px] text-center leading-relaxed" style="color: var(--text-secondary);">
@@ -1617,7 +1654,7 @@ create policy "allow_room_sync" on public.eve_matcha_sync
     <div class="surface-card rounded-3xl w-full max-w-md max-h-[88dvh] overflow-y-auto p-5 sm:p-6 space-y-4">
       <div class="flex items-center justify-between">
         <h3 id="installGuideTitle" class="text-base font-extrabold">📲 เพิ่มเป็นแอปบนหน้าจอมือถือ</h3>
-        <button id="btnCloseInstallGuide" type="button" class="p-1.5 rounded-lg hover:bg-black/5" aria-label="ปิด"><i data-lucide="x" class="w-4 h-4"></i></button>
+        <button id="btnCloseInstallGuide" type="button" class="modal-close-btn p-1.5 rounded-lg hover:bg-black/5" aria-label="ปิด"><i data-lucide="x" class="w-4 h-4"></i></button>
       </div>
       <div class="space-y-3 text-xs">
         <div class="rounded-2xl p-3.5 space-y-2" style="background-color: var(--bg-subtle);">
@@ -1647,7 +1684,7 @@ create policy "allow_room_sync" on public.eve_matcha_sync
           <h3 id="calDayModalTitle" class="text-base font-extrabold">📅 บันทึกการชงวันที่</h3>
           <p id="calDaySummary" class="text-xs font-mono-num mt-0.5" style="color: var(--text-secondary);">0 แก้ว • 0 g</p>
         </div>
-        <button id="btnCloseCalDayModal" type="button" class="p-1.5 rounded-lg hover:bg-black/5" aria-label="ปิด"><i data-lucide="x" class="w-4 h-4"></i></button>
+        <button id="btnCloseCalDayModal" type="button" class="modal-close-btn p-1.5 rounded-lg hover:bg-black/5" aria-label="ปิด"><i data-lucide="x" class="w-4 h-4"></i></button>
       </div>
       <input id="calSelectedDate" type="hidden" />
 
@@ -1684,6 +1721,23 @@ create policy "allow_room_sync" on public.eve_matcha_sync
               <label class="block font-semibold mb-1">กี่แก้ว</label>
               <input id="calCupsInput" type="number" step="1" min="1" max="6" value="1" class="input-clean w-full rounded-xl px-2 py-2 font-mono-num font-bold" />
             </div>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div>
+            <label for="calBrewRating" class="block font-semibold mb-1">ให้คะแนนแก้วนี้ (ไม่บังคับ)</label>
+            <select id="calBrewRating" class="input-clean w-full rounded-xl px-2.5 py-2 font-semibold">
+              <option value="0">— ไม่ระบุคะแนน —</option>
+              <option value="5">★★★★★ (5/5)</option>
+              <option value="4">★★★★☆ (4/5)</option>
+              <option value="3">★★★☆☆ (3/5)</option>
+              <option value="2">★★☆☆☆ (2/5)</option>
+              <option value="1">★☆☆☆☆ (1/5)</option>
+            </select>
+          </div>
+          <div>
+            <label for="calBrewNote" class="block font-semibold mb-1">โน้ตสั้นๆ (ไม่บังคับ)</label>
+            <input id="calBrewNote" type="text" maxlength="200" placeholder="เช่น หอมถั่ว ฟองเนียน" class="input-clean w-full rounded-xl px-3 py-2" />
           </div>
         </div>
         <button id="btnAddCalDayBrew" type="button" class="w-full py-2.5 rounded-xl matcha-gradient text-white text-xs font-bold hover:opacity-95 transition">
@@ -1735,7 +1789,7 @@ create policy "allow_room_sync" on public.eve_matcha_sync
           <h3 id="moodPickerTitle" class="text-base font-extrabold">🎲 วันนี้ชงตัวไหนดี?</h3>
           <p class="text-xs mt-0.5" style="color: var(--text-secondary);">เลือกอารมณ์ตอนนี้ แล้วให้ระบบสุ่มกระปุกที่ลงตัวที่สุดจากคลังคุณ</p>
         </div>
-        <button id="btnCloseMoodPicker" type="button" class="p-1.5 rounded-lg hover:bg-black/5" aria-label="ปิด"><i data-lucide="x" class="w-4 h-4"></i></button>
+        <button id="btnCloseMoodPicker" type="button" class="modal-close-btn p-1.5 rounded-lg hover:bg-black/5" aria-label="ปิด"><i data-lucide="x" class="w-4 h-4"></i></button>
       </div>
 
       <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5 text-[11px]">
@@ -1767,7 +1821,7 @@ create policy "allow_room_sync" on public.eve_matcha_sync
           <h3 id="autoSyncTitle" class="text-base font-extrabold">☁️ ซิงค์ข้ามเครื่องอัตโนมัติ</h3>
           <p class="text-xs mt-0.5" style="color: var(--text-secondary);">เชื่อม Mac • iPad • iPhone ตรงกันอัตโนมัติ ไม่ต้องสมัครบัญชี</p>
         </div>
-        <button id="btnCloseAutoSync" type="button" class="p-1.5 rounded-lg hover:bg-black/5" aria-label="ปิด"><i data-lucide="x" class="w-4 h-4"></i></button>
+        <button id="btnCloseAutoSync" type="button" class="modal-close-btn p-1.5 rounded-lg hover:bg-black/5" aria-label="ปิด"><i data-lucide="x" class="w-4 h-4"></i></button>
       </div>
 
       <div class="rounded-2xl p-3.5 flex items-center justify-between gap-2 text-xs" style="background-color: var(--bg-subtle);">

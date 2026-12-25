@@ -59,10 +59,27 @@
     '⏸ หยุดซิงค์เครื่องนี้ (ไม่ลบข้อมูลในเครื่อง)': '⏸ Disconnect This Device (Keeps Local Data)',
     'ภาพรวม': 'Overview',
     'คลัง': 'Stock',
+    'ชง': 'Brew',
+    'ชิม': 'Taste',
     'ชง & ดีล': 'Brew',
     'ชิม 5 ด้าน': 'Tasting',
     'อยากลอง': 'Wishlist',
+    'ตั้งค่า': 'Setup',
     'เพิ่มมัทฉะ': 'Add Matcha',
+    'ซ่อนกระปุกหมด': 'Hide Empty',
+    'สกุลเงินดีล': 'Deal Currency',
+    '❤️ เซฟลง Wishlist': '❤️ Save to Wishlist',
+    'ให้คะแนนแก้วนี้ (ไม่บังคับ)': 'Rate This Cup (Optional)',
+    '— ไม่ระบุคะแนน —': '— No Rating —',
+    'โน้ตสั้นๆ (ไม่บังคับ)': 'Short Note (Optional)',
+    'เช่น หอมถั่ว ฟองเนียน': 'e.g. Nutty aroma, silky foam',
+    '⚡ ซ้ำแก้วล่าสุด': '⚡ Repeat Last Cup',
+    'ไม่พบรายการชงล่าสุดที่พร้อมชงซ้ำ': 'No repeatable recent brew available',
+    'ไปหน้าให้คะแนนชิม': 'Jump to 5-Axis Tasting',
+    'เพิ่มจากหน้าเช็กดีล': 'Added from Deal Checker',
+    'ครบ 60 วันแล้ว': '60d+ opened',
+    '✨ มีอัปเดตเวอร์ชันใหม่พร้อมใช้งาน!': '✨ A new version is ready!',
+    'อัปเดตเลย': 'Update Now',
 
     // Demo Banner & Hero
     '🧪 โหมดลองเล่นด้วยพอร์ตตัวอย่าง (12 แบรนด์)': '🧪 Demo Mode (12 Sample Brands)',
@@ -291,6 +308,10 @@
     'ซิงค์ข้อมูลข้ามมือถือ–คอม (Cloud Sync — Supabase)': 'Cross-Device Cloud Sync (Supabase)',
     'ค่าเริ่มต้นเก็บข้อมูลส่วนตัวในเครื่อง 100% — มีระบบตรวจเวลาชนกันก่อน Push และยืนยันก่อน Pull ทับเครื่อง': '100% private local storage by default — optional conflict-safe Supabase sync',
     'ยังไม่เคยซิงค์กับ Cloud': 'Never synced to cloud',
+    'ยังไม่มีประวัติการชงให้ส่งออกครับ': 'No brew logs to export yet',
+    'คัดลอกอัตโนมัติไม่ได้ กรุณาเลือกข้อความเพื่อคัดลอก': 'Auto-copy unavailable — please select text to copy',
+    'ส่งขึ้น Cloud ไม่สำเร็จ': 'Cloud push failed',
+    'Matcha Deal ใหม่': 'New Matcha Deal',
     'บันทึกการเชื่อมต่อ': 'Save Connection',
     '☁️ ส่งข้อมูลขึ้น Cloud': '☁️ Push to Cloud',
     '⬇️ ดึงข้อมูลจาก Cloud': '⬇️ Pull from Cloud',
@@ -326,6 +347,7 @@
     '⚪ หมดแล้ว': '⚪ Empty',
     'หมายเหตุ': 'Notes',
     'บันทึกข้อมูล': 'Save',
+    'เลิกทำ': 'Undo',
     'เพิ่มสูตรชงส่วนตัว': 'Add Custom Recipe',
     'ชื่อสูตร *': 'Recipe Name *',
     'หมวดหมู่': 'Category',
@@ -709,7 +731,11 @@
 
   const PATTERN_RULES = [
     [/^จาก\s+(\d+)\s+แบรนด์$/, 'from $1 brands'],
+    [/^~([\d,.]+)\s+แก้ว$/, '~$1 cups'],
     [/^([\d,.]+)\s+แก้ว$/, '$1 cups'],
+    [/^([\d,.]+)\s+แก้ว\/สัปดาห์$/, '$1 cups/wk'],
+    [/^⚡ ซ้ำแก้วล่าสุด:\s*(.+?)\s*\(([\d.]+g)\)$/, '⚡ Repeat: $1 ($2)'],
+    [/^ต้นทุนเฉลี่ยจริง\s+([฿¥$][\d,.]+)\/แก้ว(?:\s*\(([\d.]+g)\))?$/, (_, c, g) => (g ? `Avg ${c}/cup (${g})` : `Avg ${c}/cup`)],
     [/^สูตร\s+([\d.]+)\s*g\s*\/\s*แก้ว$/, '$1g / cup'],
     [/^บันทึกชงแล้ว\s+(\d+)\s+แก้ว$/, '$1 cups logged'],
     [/^ผง\s+([\d.]+)\s*g\s*=\s*([฿¥$][\d,.]+)$/, '$1g powder = $2'],
@@ -732,6 +758,7 @@
     [/^ทั้งหมด\s*\((\d+)\)$/, 'All ($1)'],
     [/^(\d+)\s+รุ่น$/, '$1 models'],
     [/^(\d+)\s+รายการชง$/, '$1 brews'],
+    [/^([\d,.]+)\s*g\s*•\s*~([\d,.]+)\s*แก้ว\s*•\s*(.+)$/, '$1 g • ~$2 cups • $3'],
     [/^ชงแล้ว\s+(\d+)\s+แก้ว\s*•\s*รับเข้า\s+(\d+)\s+ล็อต$/, '$1 brews • $2 lots'],
     [/^([\d.]+)\s*แก้ว\s*•\s*([\d.]+)\s*g$/, '$1 cups • $2 g'],
     [/^\+(\d+)\s+แก้วเทียบเดือนก่อน$/, '+$1 vs last mo'],
@@ -867,7 +894,25 @@
         .replace(/❄️ ยังไม่เปิด \(ตู้เย็นธรรมดา\)/g, '❄️ Sealed (Fridge)')
         .replace(/⚪ หมดแล้ว/g, '⚪ Empty')
         .replace(/แนะนำ:\s*/g, 'Suggested: ')
+        .replace(/~([\d,.]+)\s*แก้ว/g, '~$1 cups')
+        .replace(/([\d,.]+)\s*แก้ว\/สัปดาห์/g, '$1 cups/wk')
+        .replace(/(\d+(?:\.\d+)?)\s*แก้ว/g, '$1 cups')
         .replace(/\((\d+)\s+แก้ว\)/g, '($1 cups)')
+        .replace(/Usucha\s*\(ชงใสดั้งเดิม\)/g, 'Usucha (Classic Thin Tea)')
+        .replace(/Usucha\s*\(ชงใส\)/g, 'Usucha (Pure)')
+        .replace(/Koicha\s*\(ชงข้นพิธีการ\)/g, 'Koicha (Ceremonial Thick Tea)')
+        .replace(/Koicha\s*\(ชงข้น\)/g, 'Koicha (Thick)')
+        .replace(/\(ชงใส\)/g, '(Pure)')
+        .replace(/\(ชงข้น\)/g, '(Thick)')
+        .replace(/\(นมสด\)/g, '(Fresh Milk)')
+        .replace(/\(น้ำมะพร้าว\)/g, '(Coconut Water)')
+        .replace(/\(ลาเต้เย็นมาตรฐานคาเฟ่\)/g, '(Cafe Standard)')
+        .replace(/\(ตีเย็นไม่ใช้น้ำร้อน\)/g, '(Cold-Whisked)')
+        .replace(/\(มัทฉะน้ำมะพร้าวแยกชั้น\)/g, '(Layered Coconut)')
+        .replace(/\(ครีมคลาวด์\)/g, '(Cloud Cream)')
+        .replace(/\(ยูซุมัทฉะโทนิคซ่า\)/g, '(Yuzu Tonic)')
+        .replace(/\(สตรอว์เบอร์รีมัทฉะ\)/g, '(Strawberry)')
+        .replace(/\(มัทฉะเอสเปรสโซ่\)/g, '(Espresso Shot)')
         .replace(/ประหยัดกว่าคาเฟ่/g, 'Save vs cafe')
         .replace(/\/แก้ว/g, '/cup')
         .replace(/นมเย็น/g, 'Cold Milk')
@@ -921,6 +966,11 @@
       if (origNodeText) {
         if (!origNodeText.has(node) || /[\u0E00-\u0E7F]/.test(cur)) {
           origNodeText.set(node, cur);
+        } else {
+          const prevBase = origNodeText.get(node);
+          if (cur !== prevBase && cur !== translateText(prevBase, 'en')) {
+            origNodeText.set(node, cur);
+          }
         }
         const baseTh = origNodeText.get(node);
         const nextVal = isEn ? translateText(baseTh, 'en') : baseTh;
@@ -937,6 +987,11 @@
         if (origPlaceholder) {
           if (!origPlaceholder.has(el) || /[\u0E00-\u0E7F]/.test(cur)) {
             origPlaceholder.set(el, cur);
+          } else {
+            const prevBase = origPlaceholder.get(el);
+            if (cur !== prevBase && cur !== translateText(prevBase, 'en')) {
+              origPlaceholder.set(el, cur);
+            }
           }
           const baseTh = origPlaceholder.get(el);
           const next = isEn ? translateText(baseTh, 'en') : baseTh;
@@ -948,6 +1003,11 @@
         if (origTitle) {
           if (!origTitle.has(el) || /[\u0E00-\u0E7F]/.test(cur)) {
             origTitle.set(el, cur);
+          } else {
+            const prevBase = origTitle.get(el);
+            if (cur !== prevBase && cur !== translateText(prevBase, 'en')) {
+              origTitle.set(el, cur);
+            }
           }
           const baseTh = origTitle.get(el);
           const next = isEn ? translateText(baseTh, 'en') : baseTh;

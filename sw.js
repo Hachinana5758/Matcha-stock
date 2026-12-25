@@ -1,4 +1,5 @@
-const CACHE_NAME = 'eve-matcha-master-v19';
+const CACHE_NAME = 'eve-matcha-master-v20';
+const NETWORK_FALLBACK_TIMEOUT_MS = 3500;
 const CORE_ASSETS = [
   '/',
   '/index.html',
@@ -38,6 +39,12 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
+});
+
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
 
@@ -48,44 +55,100 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Same-origin app assets: Network-first with cache fallback
+  // Same-origin app assets: Fast-Fallback Network-First (3500ms timeout when cached)
   if (url.origin === self.location.origin) {
+    let resolveCacheTask;
+    const cacheTask = new Promise((resolve) => {
+      resolveCacheTask = resolve;
+    });
+    event.waitUntil(cacheTask);
+
+    const networkPromise = fetch(event.request).then(
+      (res) => {
+        if (res && res.status === 200 && res.type === 'basic') {
+          const clone = res.clone();
+          caches
+            .open(CACHE_NAME)
+            .then((cache) => cache.put(event.request, clone))
+            .catch(() => {})
+            .finally(() => resolveCacheTask());
+        } else {
+          resolveCacheTask();
+        }
+        return res;
+      },
+      (err) => {
+        resolveCacheTask();
+        throw err;
+      }
+    );
+    // Suppress unhandled rejection if network rejects before caches.match settles or after timeout wins
+    networkPromise.catch(() => {});
+
     event.respondWith(
-      fetch(event.request)
-        .then((res) => {
-          if (res && res.status === 200 && res.type === 'basic') {
-            const clone = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-          }
-          return res;
-        })
-        .catch(() =>
-          caches.match(event.request).then((cached) => {
-            if (cached) return cached;
-            if (event.request.mode === 'navigate') {
-              return caches.match('/index.html').then((shell) => shell || new Response('', { status: 503 }));
+      caches.match(event.request).then((cached) => {
+        if (cached) {
+          let timerId = null;
+          const timeoutPromise = new Promise((resolve) => {
+            timerId = setTimeout(() => resolve(cached), NETWORK_FALLBACK_TIMEOUT_MS);
+          });
+          const settledNetwork = networkPromise.then(
+            (res) => {
+              if (timerId !== null) clearTimeout(timerId);
+              return res;
+            },
+            () => {
+              if (timerId !== null) clearTimeout(timerId);
+              return cached;
             }
-            return new Response('', { status: 503 });
-          })
-        )
+          );
+          return Promise.race([settledNetwork, timeoutPromise]);
+        }
+
+        return networkPromise.catch(() => {
+          if (event.request.mode === 'navigate') {
+            return caches.match('/index.html').then((shell) => shell || new Response('', { status: 503 }));
+          }
+          return new Response('', { status: 503 });
+        });
+      })
     );
     return;
   }
 
   // Trusted static CDNs (Tailwind, Chart.js, Lucide, Google Fonts): Stale-while-revalidate for offline PWA
   if (STATIC_CDN_HOSTS.has(url.hostname)) {
+    let resolveCacheTask;
+    const cacheTask = new Promise((resolve) => {
+      resolveCacheTask = resolve;
+    });
+    event.waitUntil(cacheTask);
+
+    const netPromise = fetch(event.request).then(
+      (res) => {
+        if (res && (res.status === 200 || res.type === 'opaque')) {
+          const clone = res.clone();
+          caches
+            .open(CACHE_NAME)
+            .then((cache) => cache.put(event.request, clone))
+            .catch(() => {})
+            .finally(() => resolveCacheTask());
+        } else {
+          resolveCacheTask();
+        }
+        return res;
+      },
+      (err) => {
+        resolveCacheTask();
+        throw err;
+      }
+    );
+    netPromise.catch(() => {});
+
     event.respondWith(
       caches.match(event.request).then((cached) => {
-        const netPromise = fetch(event.request)
-          .then((res) => {
-            if (res && (res.status === 200 || res.type === 'opaque')) {
-              const clone = res.clone();
-              caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-            }
-            return res;
-          })
-          .catch(() => cached || new Response('', { status: 503 }));
-        return cached || netPromise;
+        if (cached) return cached;
+        return netPromise.catch(() => new Response('', { status: 503 }));
       })
     );
   }

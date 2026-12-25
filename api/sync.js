@@ -169,6 +169,13 @@ function jsonResp(data, status = 200, extraHeaders = null) {
   return Response.json(data, { status, headers });
 }
 
+function utf8ByteLength(text) {
+  if (typeof Buffer !== 'undefined' && typeof Buffer.byteLength === 'function') {
+    return Buffer.byteLength(text, 'utf8');
+  }
+  return new TextEncoder().encode(text).length;
+}
+
 function isPlainObject(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const proto = Object.getPrototypeOf(value);
@@ -294,7 +301,7 @@ async function readBodyWithLimit(request, maxBytes) {
   }
 
   const text = await request.text();
-  const bytes = Buffer.byteLength(text, 'utf8');
+  const bytes = utf8ByteLength(text);
   if (bytes > maxBytes) {
     return { ok: false, status: 413, error: 'Payload too large (max 1.8 MB)' };
   }
@@ -316,6 +323,9 @@ function validateSyncPayload(payload) {
     return false;
   }
   if (payload.photos !== undefined && (!Array.isArray(payload.photos) || payload.photos.length > 50)) {
+    return false;
+  }
+  if (payload.recipes !== undefined && payload.recipes !== null && (!Array.isArray(payload.recipes) || payload.recipes.length > 500)) {
     return false;
   }
   if (payload.settings !== undefined && payload.settings !== null && !isPlainObject(payload.settings)) {
@@ -388,11 +398,13 @@ export async function GET(request) {
       return jsonResp({ found: false, revision: 0, updatedAt: null, payload: null }, 200);
     }
 
+    const parsedRev = Number(vault.revision);
+    const safeRevision = Number.isSafeInteger(parsedRev) && parsedRev > 0 ? parsedRev : 1;
     outcome = 'success';
     return jsonResp(
       {
         found: true,
-        revision: Number(vault.revision) || 1,
+        revision: safeRevision,
         updatedAt: typeof vault.updatedAt === 'string' ? vault.updatedAt : null,
         payload: isPlainObject(vault.payload) ? vault.payload : null
       },
@@ -487,6 +499,10 @@ export async function POST(request) {
         outcome = 'invalid';
         return jsonResp({ error: 'Invalid baseRevision' }, 400);
       }
+      if (typeof rawBase === 'string' && rawBase.trim() === '') {
+        outcome = 'invalid';
+        return jsonResp({ error: 'Invalid baseRevision' }, 400);
+      }
       const numBase = Number(rawBase);
       if (!Number.isSafeInteger(numBase) || numBase < 0) {
         outcome = 'invalid';
@@ -497,7 +513,8 @@ export async function POST(request) {
 
     const pathname = vaultPathForCode(codeCheck.code);
     const existing = await readVault(pathname);
-    const prevRev = Number(existing?.revision) || 0;
+    const rawPrevRev = Number(existing?.revision);
+    const prevRev = Number.isSafeInteger(rawPrevRev) && rawPrevRev > 0 ? rawPrevRev : 0;
     const force = Boolean(body.force);
 
     if (existing && !force && prevRev > baseRev) {
@@ -522,7 +539,7 @@ export async function POST(request) {
     };
 
     const serializedRecord = JSON.stringify(record);
-    if (Buffer.byteLength(serializedRecord, 'utf8') > MAX_BODY_BYTES + 4096) {
+    if (utf8ByteLength(serializedRecord) > MAX_BODY_BYTES + 4096) {
       outcome = 'too_large';
       return jsonResp({ error: 'Payload too large (max 1.8 MB)' }, 413);
     }
