@@ -207,7 +207,8 @@
     return createDefaultState('EVE MATCHA', false);
   }
 
-  let state = loadInitialState();
+  let state = null;
+  state = loadInitialState();
   let activeTab = 'overview';
   let activeInventoryTagFilter = 'ALL';
   let selectedRecipeId = state.recipes[0]?.id || 'r1';
