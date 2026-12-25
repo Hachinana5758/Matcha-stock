@@ -1,4 +1,4 @@
-const CACHE_NAME = 'eve-matcha-master-v21';
+const CACHE_NAME = 'eve-matcha-master-v22';
 const NETWORK_FALLBACK_TIMEOUT_MS = 3500;
 const CORE_ASSETS = [
   '/',
