@@ -1,6 +1,18 @@
 import crypto from 'node:crypto';
-import { get, put } from '@vercel/blob';
+import { Redis } from '@upstash/redis';
 import { metric } from '@vercel/functions';
+
+let cachedRedis = null;
+function getRedis() {
+  if (cachedRedis) return cachedRedis;
+  const url = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
+  if (!url || !token) {
+    throw new Error('Redis environment variables are not configured');
+  }
+  cachedRedis = new Redis({ url, token });
+  return cachedRedis;
+}
 
 const MAX_BODY_BYTES = 1_800_000; // ~1.8 MB UTF-8 safety ceiling
 const MAX_RAW_SYNC_HEADER_LEN = 128;
@@ -338,21 +350,13 @@ function validateSyncPayload(payload) {
 }
 
 async function readVault(pathname) {
-  try {
-    const res = await get(pathname, { access: 'private', useCache: false });
-    if (!res || res.statusCode !== 200 || !res.stream) return null;
-    const text = await new Response(res.stream).text();
-    if (!text) return null;
-    const parsed = parseJsonSafely(text, { rejectForbidden: false });
-    if (!parsed.ok || !isPlainObject(parsed.value)) return null;
-    return parsed.value;
-  } catch (err) {
-    const msg = String(err?.message || err || '');
-    if (err?.status === 404 || /not\s*found|BlobNotFoundError/i.test(msg)) {
-      return null;
-    }
-    throw err;
-  }
+  const redis = getRedis();
+  const raw = await redis.get(pathname);
+  if (!raw) return null;
+  const text = typeof raw === 'string' ? raw : JSON.stringify(raw);
+  const parsed = parseJsonSafely(text, { rejectForbidden: false });
+  if (!parsed.ok || !isPlainObject(parsed.value)) return null;
+  return parsed.value;
 }
 
 export async function GET(request) {
@@ -544,12 +548,7 @@ export async function POST(request) {
       return jsonResp({ error: 'Payload too large (max 1.8 MB)' }, 413);
     }
 
-    await put(pathname, serializedRecord, {
-      access: 'private',
-      allowOverwrite: true,
-      addRandomSuffix: false,
-      contentType: 'application/json'
-    });
+    await getRedis().set(pathname, serializedRecord);
 
     outcome = 'success';
     return jsonResp({ ok: true, revision: nextRev, updatedAt }, 200);

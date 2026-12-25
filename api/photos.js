@@ -1,6 +1,18 @@
 import crypto from 'node:crypto';
-import { del, get, put } from '@vercel/blob';
+import { Redis } from '@upstash/redis';
 import { metric } from '@vercel/functions';
+
+let cachedRedis = null;
+function getRedis() {
+  if (cachedRedis) return cachedRedis;
+  const url = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
+  if (!url || !token) {
+    throw new Error('Redis environment variables are not configured');
+  }
+  cachedRedis = new Redis({ url, token });
+  return cachedRedis;
+}
 
 const MAX_PHOTOS = 24;
 const MAX_DATA_URL_CHARS = 400_000; // ~300 KB base64 image ceiling
@@ -374,44 +386,27 @@ async function readBodyWithLimit(request, maxBytes) {
   return { ok: true, text, bytes };
 }
 
-function isNotFoundError(err) {
-  const msg = String(err?.message || err || '');
-  return err?.status === 404 || /not\s*found|BlobNotFoundError/i.test(msg);
-}
-
 async function readJsonBlob(pathname) {
-  try {
-    const res = await get(pathname, { access: 'private', useCache: false });
-    if (!res || res.statusCode !== 200 || !res.stream) return null;
-    const text = await new Response(res.stream).text();
-    if (!text) return null;
-    const parsed = parseJsonSafely(text, { rejectForbidden: false });
-    if (!parsed.ok || !isPlainObject(parsed.value)) return null;
-    return parsed.value;
-  } catch (err) {
-    if (isNotFoundError(err)) return null;
-    throw err;
-  }
+  const redis = getRedis();
+  const raw = await redis.get(pathname);
+  if (!raw) return null;
+  const text = typeof raw === 'string' ? raw : JSON.stringify(raw);
+  const parsed = parseJsonSafely(text, { rejectForbidden: false });
+  if (!parsed.ok || !isPlainObject(parsed.value)) return null;
+  return parsed.value;
 }
 
 async function writeJsonBlob(pathname, data) {
-  await put(pathname, JSON.stringify(data), {
-    access: 'private',
-    allowOverwrite: true,
-    addRandomSuffix: false,
-    contentType: 'application/json'
-  });
+  await getRedis().set(pathname, JSON.stringify(data));
 }
 
 async function safeDeleteBlobs(pathnames) {
   const list = Array.isArray(pathnames) ? pathnames.filter(Boolean) : [pathnames].filter(Boolean);
   if (list.length === 0) return;
   try {
-    await del(list.length === 1 ? list[0] : list);
+    await getRedis().del(...list);
   } catch (err) {
-    if (!isNotFoundError(err)) {
-      console.error('[api/photos] Blob delete failed:', err?.name || 'Error');
-    }
+    console.error('[api/photos] Redis delete failed:', err?.name || 'Error');
   }
 }
 
