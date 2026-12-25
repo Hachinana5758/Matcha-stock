@@ -5564,22 +5564,28 @@
   let lastAutoPullCheckMs = 0;
   let photoSyncInFlight = false;
   const SAFE_PHOTO_ID_RE = /^[a-zA-Z0-9_-]{3,64}$/;
+  const DEFAULT_PERSONAL_SYNC_CODE = 'EVE-MATCHA-PERSONAL-STUDIO';
 
   function getAutoSyncCfg() {
     try {
       const raw = localStorage.getItem(AUTO_SYNC_KEY);
-      if (!raw) return null;
-      const parsed = JSON.parse(raw);
-      if (parsed && E.isValidSyncCode(parsed.code)) {
-        return {
-          code: E.normalizeSyncCode(parsed.code),
-          revision: E.safeNum(parsed.revision, 0),
-          lastSyncAt: parsed.lastSyncAt || null,
-          dirty: Boolean(parsed.dirty)
-        };
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.disabled === true) return null;
+        if (parsed && E.normalizeSyncCode(parsed.code) === DEFAULT_PERSONAL_SYNC_CODE) {
+          return {
+            code: DEFAULT_PERSONAL_SYNC_CODE,
+            revision: E.safeNum(parsed.revision, 0),
+            lastSyncAt: parsed.lastSyncAt || null,
+            dirty: Boolean(parsed.dirty)
+          };
+        }
       }
     } catch (e) {}
-    return null;
+    // Zero-config single personal auto-sync across Mac / iPad / iPhone (no copy-paste needed!)
+    const defCfg = { code: DEFAULT_PERSONAL_SYNC_CODE, revision: 0, lastSyncAt: null, dirty: false };
+    saveAutoSyncCfg(defCfg);
+    return defCfg;
   }
 
   function saveAutoSyncCfg(cfg) {
@@ -6127,7 +6133,7 @@
       () => {
         if (autoSyncDebounceTimer) { clearTimeout(autoSyncDebounceTimer); autoSyncDebounceTimer = null; }
         autoSyncPendingPush = false;
-        saveAutoSyncCfg(null);
+        saveAutoSyncCfg({ disabled: true });
         renderAutoSyncUI();
         showToast(tr('หยุดซิงค์เครื่องนี้แล้ว (ข้อมูลในเครื่องยังอยู่ครบ)', 'Auto-Sync disconnected (local data kept)'), 'amber');
       }
@@ -6201,7 +6207,12 @@
       if (bootCfg.dirty) {
         pushAutoSync({ force: false, silent: true });
       } else {
-        pullAutoSync({ silent: true, syncPhotos: false });
+        pullAutoSync({ silent: true, syncPhotos: false }).then((res) => {
+          const hasUserData = !isFirstVisit || state.brewLogs.length > 0 || state.photos.length > 0;
+          if (res && res.ok && !res.found && hasUserData) {
+            pushAutoSync({ force: false, silent: true });
+          }
+        });
       }
     }
   }
