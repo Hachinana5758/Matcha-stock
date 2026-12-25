@@ -6196,9 +6196,6 @@
     try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
     connectSyncCode(magicCode, { fromMagicLink: true });
   } else {
-    if (isFirstVisit) {
-      openModal('welcomeModal');
-    }
     const bootCfg = getAutoSyncCfg();
     if (bootCfg) {
       if (bootCfg.dirty) {
